@@ -1302,6 +1302,7 @@ def test_meta_plan_split_verb_when_children_missing(tmp_project_dir: Path) -> No
     assert actions[0].verb == "SPLIT"
     assert "metaplan-closeout" in actions[0].hint.lower()
 
+
 def test_meta_plan_missing_child_files_accepts_archives(tmp_project_dir: Path) -> None:
     m = _load_audit_module()
     plans = tmp_project_dir / ".cursor" / "plans"
@@ -1431,4 +1432,3 @@ def test_apply_archive_prunes_execution_order(tmp_project_dir: Path) -> None:
     exec_block = fm.split("execution_order:", 1)[1].split("archived_plans:", 1)[0]
     assert "done.plan.md" not in exec_block
     assert "keep.plan.md" in exec_block
-

@@ -661,7 +661,6 @@ def plan_marked_archived(fm: dict[str, object]) -> bool:
     return False
 
 
-
 def resolve_audit_roots(
     repo_root: Path,
     plans_root: Path | str | None = None,
@@ -1133,9 +1132,7 @@ def sync_master_archived_batch(
                 items=plan_items,
                 default_owner=default_owner,
             )
-        apply_branch_resolution(
-            archived_cards, repo_root, plans_root=repo_root, git_root=git_home
-        )
+        apply_branch_resolution(archived_cards, repo_root, plans_root=repo_root, git_root=git_home)
         apply_pr_resolution(archived_cards, git_home)
 
         master_dir = master_path.parent
@@ -1242,9 +1239,7 @@ def apply_archive_plans(
                 plan_paths.extend(folder_plans.rglob("*.plan.md"))
         if master_path and master_path.is_file():
             plan_paths.append(master_path)
-            _move_master_plan_between_sections(
-                master_path, repo_root, card, old_rel, new_rel
-            )
+            _move_master_plan_between_sections(master_path, repo_root, card, old_rel, new_rel)
         plan_paths.extend(report_paths)
         rewrite_plan_links_in_paths(plan_paths, old_rel, new_rel)
         archived.append(new_rel)
@@ -3585,7 +3580,9 @@ def ensure_plan_branches(
         plan_path = plans_home / source
         if not plan_path.is_file():
             continue
-        branch = card.branch if card.branch and card.branch != "—" else branch_name_for_plan(plan_path)
+        branch = (
+            card.branch if card.branch and card.branch != "—" else branch_name_for_plan(plan_path)
+        )
         if not branch:
             continue
         base = resolve_plan_base_branch(plan_path, git_home)
@@ -3604,7 +3601,12 @@ def ensure_plan_branches(
             if new_text != current:
                 plan_path.write_text(new_text, encoding="utf-8")
                 wrote_fm = True
-        if not created_ref and not wrote_fm and fm_branch == branch and branch_ref_exists(git_home, branch):
+        if (
+            not created_ref
+            and not wrote_fm
+            and fm_branch == branch
+            and branch_ref_exists(git_home, branch)
+        ):
             # Already fully wired — nothing to record as created this run.
             card.branch = branch
             continue
@@ -3625,7 +3627,6 @@ def ensure_plan_branches(
         card.branch_source = "audit_created"
 
     return created_sources
-
 
 
 def bootstrap_plan_branches_from_git_local(
@@ -4642,17 +4643,13 @@ def main() -> int:
         branches_created = ensure_plan_branches(
             repo_root, cards_by_source, plans_root=repo_root, git_root=git_home
         )
-        apply_branch_resolution(
-            cards_by_source, repo_root, plans_root=repo_root, git_root=git_home
-        )
+        apply_branch_resolution(cards_by_source, repo_root, plans_root=repo_root, git_root=git_home)
         apply_pr_resolution(cards_by_source, git_home)
     branch_frontmatter_updated = bootstrap_plan_branches_from_git_local(
         repo_root, cards_by_source, plans_root=repo_root, git_root=git_home
     )
     if branch_frontmatter_updated:
-        apply_branch_resolution(
-            cards_by_source, repo_root, plans_root=repo_root, git_root=git_home
-        )
+        apply_branch_resolution(cards_by_source, repo_root, plans_root=repo_root, git_root=git_home)
         apply_pr_resolution(cards_by_source, git_home)
     branch_links = persist_resolved_plan_branches(repo_root, cards_by_source)
 
