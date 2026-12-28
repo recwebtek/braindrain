@@ -80,3 +80,24 @@ def test_record_persists_sanitized_jsonl(tmp_path: Path) -> None:
     assert "abc123" not in line
     assert "[REDACTED_PATH]" in line
     assert "[REDACTED_SECRET]" in line
+
+
+def test_redacts_non_string_values_under_sensitive_keys(tmp_path: Path) -> None:
+    sanitized = _session(tmp_path).sanitize(
+        {
+            "password": 12345,
+            "credentials": {"user": "bob", "value": "opensesame"},
+            "api_key": ["abc", "def"],
+            "pairs": [("token", 987)],
+            "secret": None,
+            "auth_token": False,
+            "saved_tokens": 7,
+        }
+    )
+    assert sanitized["password"] == "[REDACTED_SECRET]"
+    assert sanitized["credentials"] == "[REDACTED_SECRET]"
+    assert sanitized["api_key"] == "[REDACTED_SECRET]"
+    assert sanitized["pairs"] == [("token", "[REDACTED_SECRET]")]
+    assert sanitized["secret"] is None
+    assert sanitized["auth_token"] is False
+    assert sanitized["saved_tokens"] == 7

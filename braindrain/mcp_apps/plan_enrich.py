@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from braindrain.mcp_apps.plan_gates import compute_action_gates
-from braindrain.mcp_apps.plan_paths import resolve_plan_path
+from braindrain.mcp_apps.plan_paths import PlanPathError, resolve_plan_path
 
 _MASTER_DISPOSITION_ROW_RE = re.compile(
     r"^\|\s*\[([^\]]+)\]\([^)]+\)\s*\|\s*([^|]+)\|\s*`?([^`|]+)`?\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|\s*$",
@@ -138,7 +138,10 @@ def _plan_timestamp_meta(plan_path: Path, fm: dict[str, str]) -> dict[str, Any]:
 def load_plan_file_meta(repo_root: Path, source: str) -> dict[str, Any]:
     """Read plan frontmatter todos and scalar fields when the plan file exists."""
     rel = source.lstrip("/")
-    plan_path = resolve_plan_path(repo_root, rel)
+    try:
+        plan_path = resolve_plan_path(repo_root, rel)
+    except PlanPathError:
+        return {}
     if not plan_path.is_file():
         return {}
 
@@ -235,9 +238,12 @@ def enrich_plan_groups(
             merged["timestamp_tags"] = file_meta["timestamp_tags"]
 
         if source:
-            plan_path = resolve_plan_path(repo_root, source)
-            if plan_path.is_file():
-                merged["plan_abs_path"] = str(plan_path.resolve())
+            try:
+                plan_path = resolve_plan_path(repo_root, source)
+            except PlanPathError:
+                plan_path = None
+            if plan_path and plan_path.is_file():
+                merged["plan_abs_path"] = str(plan_path)
 
         merged["action_gates"] = compute_action_gates(merged, repo_root=repo_root)
         enriched.append(merged)

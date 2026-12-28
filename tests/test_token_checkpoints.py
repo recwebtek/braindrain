@@ -36,3 +36,28 @@ def test_append_checkpoint_writes_under_project_root(tmp_path: Path) -> None:
     row = out_path.read_text(encoding="utf-8").strip().splitlines()[-1]
     assert '"schema_version": "1.0"' in row or '"schema_version":"1.0"' in row
     assert '"phase": "start"' in row or '"phase":"start"' in row
+
+
+def test_append_checkpoint_redacts_secrets_but_keeps_totals(tmp_path: Path) -> None:
+    telemetry = TelemetrySession(log_file=tmp_path / "session.jsonl")
+    telemetry.record(tool_name="route_output", raw_text="x" * 400, actual_text="y" * 40)
+    key = "sk-" + "a" * 32
+
+    result = append_checkpoint(
+        phase="end",
+        task=f"deploy with {key}",
+        note="api_key=hunter2 in /Users/someone/project",
+        context_tags=[key],
+        telemetry=telemetry,
+        project_root=tmp_path,
+    )
+
+    line = Path(result["path"]).read_text(encoding="utf-8")
+    for leaked in (key, "hunter2", "someone"):
+        assert leaked not in line
+        assert leaked not in str(result["checkpoint"])
+    assert result["checkpoint"]["totals"] == {
+        "estimated_raw_tokens": 100,
+        "actual_context_tokens": 10,
+        "saved_tokens": 90,
+    }

@@ -8,7 +8,8 @@ version = "1.0.3"
 description = "Intelligent MCP Context Hub"
 requires-python = ">=3.11"
 dependencies = [
-    "fastmcp>=3.4.2",
+    "fastmcp>=3.4.17,<4.0",
+    "mcp>=1.30.0,<2.0",
     "pyyaml>=6.0",
     "pydantic>=2.0",
     "rank-bm25>=0.2.2",

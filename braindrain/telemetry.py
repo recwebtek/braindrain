@@ -107,6 +107,11 @@ def _is_sensitive_dict_key(key: str) -> bool:
     return any(normalized.endswith(suffix) for suffix in _SENSITIVE_KEY_SUFFIXES)
 
 
+def _is_redactable_value(value: Any) -> bool:
+    """Secrets can be numbers, bytes or containers; ``None`` and flags reveal nothing."""
+    return value is not None and not isinstance(value, bool)
+
+
 # Machine-local debug reports (under .braindrain/, never committed).
 _DEBUG_LOG_DIR = Path(".braindrain") / "logs"
 
@@ -202,7 +207,7 @@ class TelemetrySession:
                     if (
                         isinstance(key, str)
                         and _is_sensitive_dict_key(key)
-                        and isinstance(value, str)
+                        and _is_redactable_value(value)
                     ):
                         sanitized[sanitized_key] = "[REDACTED_SECRET]"
                         continue
@@ -215,7 +220,7 @@ class TelemetrySession:
                     len(val) >= 2
                     and isinstance(val[0], str)
                     and _is_sensitive_dict_key(val[0])
-                    and isinstance(val[1], str)
+                    and _is_redactable_value(val[1])
                 ):
                     head = tuple(_do_sanitize(item) for item in val[:1])
                     tail = tuple(_do_sanitize(item) for item in val[2:])

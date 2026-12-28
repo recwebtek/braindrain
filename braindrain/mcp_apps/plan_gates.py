@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from braindrain.mcp_apps.plan_paths import PlanPathError, resolve_within_root
+
 _EMPTY_BRANCH = {"", "—", "-", "none", "n/a", "null"}
 
 
@@ -45,8 +47,10 @@ def compute_action_gates(
 ) -> dict[str, dict[str, Any]]:
     """Return per-action enable flags and disabled reasons for a plan group."""
     source = str(group.get("source") or "").lstrip("/")
-    plan_path = repo_root / source if source else None
-    plan_exists = bool(plan_path and plan_path.is_file())
+    try:
+        plan_exists = bool(source) and resolve_within_root(repo_root, repo_root / source).is_file()
+    except PlanPathError:
+        plan_exists = False
 
     disposition = str(group.get("disposition") or "active").strip().lower()
     pr_state = (pr_state or "none").lower()
