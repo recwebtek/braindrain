@@ -29,6 +29,7 @@ Default project root is the braindrain server workspace (`show_plan_board` / `po
 | Control | Behavior |
 | ------- | -------- |
 | **Run /masterplan** | Runs `daily_plan_audit.py --trigger manual-masterplan-command`; glows after write actions until run |
+| **History** | Asks the agent, through a chat message, to open `show_plan_audit_history` |
 | **Disposition** | Filter cards by disposition (independent of per-card disposition dropdown) |
 | **Updated** | Filter by plan `last_modified_at` / file mtime: This week, This month, Last month |
 | **Show archived** | Off by default; loads archived cards from `*/plans/.plan.archives/` when checked |
@@ -108,7 +109,8 @@ Cursor **Simple Browser** (`Browser Tab`) only supports http/https URLs, not loc
 
 ## Related tools
 
-Token dashboard sibling: **`show_token_dashboard`** (`ui://braindrain/token-dashboard`).
+- **`show_plan_audit_history`** (`ui://braindrain/plan-audit-history.html`): trends across past audits. `poll_plan_audit_history` refreshes it.
+- **`show_token_dashboard`** (`ui://braindrain/token-dashboard.html`)
 
 ## Tests
 

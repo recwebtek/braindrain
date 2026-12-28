@@ -427,6 +427,13 @@ def _merge_jsonl_with_md(
     return [by_date[k] for k in sorted(by_date)]
 
 
+def _window_cutoff(window_days: int | None) -> str:
+    """First ISO date inside the window; empty (matches every date) without a window."""
+    if not window_days or window_days < 0:
+        return ""
+    return (dt.date.today() - dt.timedelta(days=window_days)).isoformat()
+
+
 def _downsample_series(
     series: list[dict[str, Any]],
     *,
@@ -435,17 +442,14 @@ def _downsample_series(
 ) -> list[dict[str, Any]]:
     if not series:
         return series
-    if window_days is not None and window_days > 0:
-        cutoff = (dt.date.today() - dt.timedelta(days=window_days)).isoformat()
-        series = [s for s in series if str(s.get("date", "")) >= cutoff]
+    cutoff = _window_cutoff(window_days)
+    series = [s for s in series if str(s.get("date", "")) >= cutoff]
     if max_points is not None and len(series) > max_points > 0:
-        if len(series) <= max_points:
-            return series
-        step = max(1, len(series) // max_points)
-        sampled = [series[i] for i in range(0, len(series), step)]
-        if sampled[-1] != series[-1]:
-            sampled.append(series[-1])
-        return sampled[:max_points]
+        if max_points == 1:
+            return [series[-1]]
+        # Evenly spaced, always keeping the first and the latest point.
+        last = len(series) - 1
+        return [series[round(i * last / (max_points - 1))] for i in range(max_points)]
     return series
 
 
@@ -486,6 +490,7 @@ def _derive_plan_lifecycles(
                 continue
             by_slug[slug].append((date, plan))
 
+    latest_audit = max((str(point.get("date", "")) for point in series), default="")
     lifecycles: list[dict[str, Any]] = []
     for slug, observations in sorted(by_slug.items()):
         observations.sort(key=lambda x: x[0])
@@ -516,7 +521,13 @@ def _derive_plan_lifecycles(
 
         last_plan = observations[-1][1]
         last_disp = str(last_plan.get("disposition") or "")
-        stalled = last_disp == "active" and unchanged_runs >= 2 and days_active >= stall_days
+        # A plan missing from the latest audit was finished or archived, not stalled.
+        stalled = (
+            last_seen == latest_audit
+            and last_disp == "active"
+            and unchanged_runs >= 2
+            and days_active >= stall_days
+        )
 
         impl_30d = 0
         if len(observations) >= 2:
@@ -567,7 +578,7 @@ def _detect_regressions(
                     "date": str(window_slice[-1].get("date", "")),
                     "message": (
                         f"Blocked rose {blocked_start}→{blocked_end} while implemented "
-                        f"stayed flat ({impl_start}→{impl_end}) over {window} reports"
+                        f"did not grow ({impl_start}→{impl_end}) over {window} reports"
                     ),
                 }
             )
@@ -657,9 +668,11 @@ def build_history_snapshot(
     series = _downsample_series(series, window_days=window_days, max_points=max_points)
     summary = _summary_from_series(series if series else md_series)
     lifecycles = _derive_plan_lifecycles(md_series)
+    cutoff = _window_cutoff(window_days)
+    lifecycles = [lc for lc in lifecycles if lc["last_seen"] >= cutoff]
     stalled = [lc for lc in lifecycles if lc.get("stalled")]
-    regressions = _detect_regressions(md_series)
-    coverage_alerts = _coverage_alerts(md_series)
+    regressions = [a for a in _detect_regressions(md_series) if a["date"] >= cutoff]
+    coverage_alerts = [a for a in _coverage_alerts(md_series) if a["date"] >= cutoff]
 
     return {
         "contract_version": SNAPSHOT_CONTRACT_VERSION,
@@ -675,6 +688,65 @@ def build_history_snapshot(
             "coverage": coverage_alerts,
         },
         "skipped": skipped,
+    }
+
+
+def compact_history_snapshot(
+    snapshot: dict[str, Any], *, max_lifecycles: int = 20, max_text: int = 200
+) -> dict[str, Any]:
+    """Reduce a snapshot to what the dashboard draws, with every list capped.
+
+    A full snapshot repeats every plan in every report, so it grows without bound.
+    """
+    series = [
+        {key: point.get(key) for key in ("date", "trigger", "counts", "scores", "plan_count")}
+        for point in snapshot["series"]
+    ]
+    if series:
+        plans = snapshot["series"][-1].get("plans") or []
+        series[-1]["plans"] = [
+            {key: plan.get(key) for key in ("slug", "disposition", "items")} for plan in plans[:12]
+        ]
+
+    # Stalled plans first, then the most recently seen.
+    lifecycles = sorted(snapshot["plan_lifecycles"], key=lambda lc: lc["last_seen"], reverse=True)
+    lifecycles.sort(key=lambda lc: not lc["stalled"])
+    lifecycle_keys = (
+        "slug",
+        "first_seen",
+        "last_seen",
+        "stalled",
+        "implemented_delta_30d",
+        "last_disposition",
+    )
+    alerts = snapshot["alerts"]
+    summary = snapshot["summary"]
+    return {
+        **snapshot,
+        "series": series,
+        "summary": {
+            **summary,
+            "recurring_risks": [
+                {**risk, "text": risk["text"][:max_text]}
+                for risk in summary["recurring_risks"][:12]
+            ],
+        },
+        "plan_lifecycles": [
+            {key: lc[key] for key in lifecycle_keys} for lc in lifecycles[:max_lifecycles]
+        ],
+        "plan_lifecycles_total": len(lifecycles),
+        "alerts": {
+            "stalled_plans": [
+                {"slug": lc["slug"], "first_seen": lc["first_seen"]}
+                for lc in alerts["stalled_plans"][:8]
+            ],
+            "regressions": alerts["regressions"][-3:],
+            "coverage": alerts["coverage"][-3:],
+        },
+        "skipped": [
+            {"file": item["file"], "reason": item["reason"][:max_text]}
+            for item in snapshot["skipped"][:10]
+        ],
     }
 
 

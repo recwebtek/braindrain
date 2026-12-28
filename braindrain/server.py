@@ -1177,6 +1177,8 @@ async def ping() -> dict:
         "enabled": "show_token_dashboard" in tool_names,
         "show_token_dashboard": "show_token_dashboard" in tool_names,
         "show_plan_board": "show_plan_board" in tool_names,
+        "show_plan_audit_history": "show_plan_audit_history" in tool_names,
+        "show_sigint_map": "show_sigint_map" in tool_names,
     }
     return result
 
