@@ -439,13 +439,10 @@ class WorkflowEngine:
             index_result = await client.index_markdown(
                 content_md=md, source=f"workflow:{intent}", intent=intent
             )
-            failure = _result_text(index_result) if index_result.get("isError") else None
         except Exception as e:
-            failure = str(e)
-        if failure:
             return True, {
                 "route_preview": text[:_ROUTED_PREVIEW_CHARS],
-                "warning": f"full output was not indexed: {failure[:_ERROR_CHARS]}",
+                "warning": f"full output was not indexed: {str(e)[:_ERROR_CHARS]}",
             }
 
         handle = f"{intent}:{tool_name}:{step}:{datetime.now().strftime('%Y%m%d%H%M%S')}"

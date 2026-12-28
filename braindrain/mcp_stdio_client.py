@@ -1,8 +1,4 @@
-"""Generic stdio MCP client wrapper.
-
-This mirrors the pattern used by `ContextModeClient`, but is tool-agnostic so
-the workflow engine can call any configured downstream MCP server by command.
-"""
+"""Generic stdio MCP client: calls any configured downstream MCP server by command."""
 
 from __future__ import annotations
 
@@ -240,7 +236,7 @@ class StdioMCPSession:
                     pass
                 except McpError as exc:
                     if exc.error.code != CONNECTION_CLOSED:
-                        raise
+                        raise MCPProtocolError(f"Tool '{tool_name}' failed: {exc}") from exc
             self._broken = True
             if call.done() or self._task.done():
                 raise MCPProtocolError(

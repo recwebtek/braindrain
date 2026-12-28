@@ -22,7 +22,7 @@ Default project root is the braindrain server workspace (`show_plan_board` / `po
 | `braindrain/mcp_apps/plan_actions.py` | Action implementations dispatched by `poll_plan_board` |
 | `braindrain/mcp_apps/plan_gates.py` | Per-button enable/disable rules |
 
-**Important:** The plan board iframe can only call tools the host proxies. All buttons route through **`poll_plan_board`** with an `action` parameter — not separate MCP tools like `audit_plan_implementation` (those exist for schema/catalog but fail inside the sandbox).
+**Important:** The plan board iframe can only call tools the host proxies. All buttons route through **`poll_plan_board`** with an `action` parameter — not separate MCP tools.
 
 ## Toolbar (global filters)
 
@@ -107,10 +107,6 @@ Cursor **Simple Browser** (`Browser Tab`) only supports http/https URLs, not loc
 | `cursor://` / `file://` navigation | Dialog + `ui/message` @ file + clipboard + `ui/open-link` fallback |
 
 ## Related tools
-
-App-only helpers (registered for catalog; iframe uses `poll_plan_board` instead):
-
-- `audit_plan_implementation`, `apply_plan_todo_sync`, `mark_plan_merge_ready`, `archive_plan`, `enqueue_plan_continue`, `plan_board_handoff`
 
 Token dashboard sibling: **`show_token_dashboard`** (`ui://braindrain/token-dashboard`).
 

@@ -18,6 +18,7 @@ from fastmcp import FastMCP
 from braindrain.config import Config
 from braindrain.config_schema import ConfigValidationError
 from braindrain.context_mode_client import ContextModeClient
+from braindrain.doctor import run_doctor
 from braindrain.dream import DreamEngine
 from braindrain.env_probe import get_env_context as _probe_env_context
 from braindrain.exec_path import ensure_node_path_in_environ
@@ -86,6 +87,7 @@ from braindrain.task_manager import TaskManager
 from braindrain.telemetry import telemetry_from_config
 from braindrain.token_checkpoints import append_checkpoint as _append_token_checkpoint
 from braindrain.tool_registry import ToolRegistry
+from braindrain.tool_surface import hidden_tools
 from braindrain.tools import memory as memory_tools
 from braindrain.tools import output_models
 from braindrain.tools import scriptlib as scriptlib_tools
@@ -223,7 +225,12 @@ def _get_context_mode_client() -> ContextModeClient | None:
     if not tool or not tool.command:
         return None
 
-    _context_mode_client = ContextModeClient(tool.command)
+    _context_mode_client = ContextModeClient(
+        tool.command,
+        env=tool.env,
+        startup_timeout_s=tool.startup_timeout_s,
+        call_timeout_s=tool.call_timeout_s,
+    )
     return _context_mode_client
 
 
@@ -448,8 +455,6 @@ def _should_route_output(text: str, *, min_chars: int, force_inline: bool) -> bo
     return should_route(text, min_chars=threshold)
 
 
-session_stats = {"note": "deprecated: use telemetry snapshot"}  # kept for backwards compatibility
-
 OUTPUT_SCHEMAS = {
     "search_tools": output_models.schema_for(output_models.SearchToolsOutput),
     "get_token_dashboard": output_models.schema_for(output_models.TokenDashboardOutput),
@@ -542,10 +547,8 @@ async def get_task_status(task_id: str) -> dict:
 @mcp.tool()
 async def plan_workflow(name: str, args: dict = None) -> dict:
     """
-    Generate a review plan before running a destructive workflow.
-    Use before: refactor_prep, ingest_codebase (large projects)
-
-    Note: This feature requires crit (Phase 3). Currently returns stub.
+    Preview a workflow without running it: its steps, their inputs, and the token budget.
+    Use before refactor_prep, or ingest_codebase on a large project.
 
     Args:
         name: Workflow id from list_workflows().
@@ -1178,6 +1181,20 @@ async def ping() -> dict:
     return result
 
 
+@mcp.tool()
+async def braindrain_doctor(path: str = ".", start_servers: bool = False) -> dict:
+    """
+    Diagnose this braindrain installation: config, Node, launchers, broken binaries,
+    deprecated packages, `.braindrain/` write access and Docker. Each problem has a fix.
+
+    Args:
+        path: Project root whose `.braindrain/` is checked. Default: current directory.
+        start_servers: Also start every configured MCP server. Slow, and downloads
+            packages on first use. Default: False.
+    """
+    return await run_doctor(config_path=CONFIG_PATH, project_root=path, start_servers=start_servers)
+
+
 @mcp.tool(output_schema=OUTPUT_SCHEMAS["get_env_context"])
 def get_env_context(refresh: bool = False) -> dict:
     """
@@ -1200,9 +1217,9 @@ def get_env_context(refresh: bool = False) -> dict:
 @mcp.tool()
 def refresh_env_context() -> dict:
     """
-    Re-run the full OS environment probe and update the cached snapshot.
+    Deprecated: use get_env_context(refresh=True), which does the same.
 
-    Run this when:
+    Re-runs the full OS environment probe and updates the cached snapshot, for when:
     - You've installed new tools or changed your shell config
     - You've switched machines or changed your network
     - The cached data feels stale
@@ -1743,8 +1760,24 @@ def restore_prime_snapshot(
         return {"ok": False, "error": str(e)}
 
 
+def _apply_native_surface_mode() -> None:
+    """Hide unused tools. Runs once, so the tool list never changes mid-session."""
+    mode = config.get("modules.tool_gate.native_surface_mode", "full")
+    roots = (
+        _project_scriptlib_root(Path.cwd()),
+        _project_scriptlib_root(_project_root),
+        _global_scriptlib_root(),
+    )
+    names = [tool.name for tool in asyncio.run(mcp.list_tools())]
+    scriptlib_enabled = any(_scriptlib_is_enabled(root) for root in roots)
+    if hidden := hidden_tools(mode, names, scriptlib_enabled=scriptlib_enabled):
+        mcp.disable(names=hidden, components={"tool"})
+
+
 def main():
     """Entry point for running the server"""
+    _apply_native_surface_mode()
+
     import sys
 
     transport = sys.argv[1] if len(sys.argv) > 1 else "stdio"

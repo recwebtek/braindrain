@@ -344,10 +344,9 @@ def _refresh_plan_reports(repo_root: Path, *, trigger: str = "plan-board-sync") 
     script = repo_root / "scripts" / "daily_plan_audit.py"
     if not script.is_file():
         return {"ok": False, "reason": "daily_plan_audit.py not found"}
-    python = "/usr/bin/python3"
     proc = subprocess.run(
         [
-            python,
+            sys.executable,
             str(script),
             "--repo-root",
             str(repo_root),
