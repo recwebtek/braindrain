@@ -49,7 +49,7 @@ mcp_tools:
   # HOT: context-mode (always loaded - intercepts all outputs)
   - name: context_mode
     transport: stdio
-    command: "npx -y context-mode@1.0.162"
+    command: "npx -y context-mode@1.0.169"
     hot: true
     defer_loading: false
     tags: [sandbox, output, compression, fts5, session]
@@ -75,85 +75,96 @@ mcp_tools:
       Only needed after installing new tools or changing machines.
 
   # DEFERRED: Codebase tools (loaded on-demand via search_tools)
-  - name: repo_mapper
-    transport: stdio
-    command: "python3 /usr/local/bin/repomap_server.py"
-    defer_loading: true
-    tags: [codebase, symbols, graph, map, pagerank, tree-sitter]
-    description: "PageRank dependency graph + token-budgeted repo map."
-    input_examples:
-      - { path: "./src", token_budget: 2000 }
-      - { path: "./src", token_budget: 1000, include_tests: false }
-    token_weight: low
-
+  # Pins are checked against the live servers by `pytest -m local_only tests/test_workflow_engine.py`.
   - name: jcodemunch
     transport: stdio
-    command: "uvx jcodemunch-mcp==1.108.53"
+    command: "uvx jcodemunch-mcp==1.108.572"
     defer_loading: true
-    tags: [codebase, symbols, retrieval, search, function, class]
-    description: "Surgical symbol-level retrieval. Respects token_budget."
+    tags: [codebase, symbols, retrieval, search, function, class, blast-radius]
+    description: >
+      Symbol index with search, dependency and blast-radius queries. Dual-use licence:
+      free for non-commercial use, commercial use needs a paid licence.
+    env:
+      # The default surface hides most tools, including the ones workflows call.
+      JCODEMUNCH_TOOL_SURFACE: full
+      # Script copies kept by scriptlib would make symbol names ambiguous.
+      JCODEMUNCH_EXTRA_IGNORE_PATTERNS: '[".scriptlib/**"]'
     input_examples:
-      - { query: "auth functions", token_budget: 1500 }
-      - { symbol: "UserModel", include_dependencies: true }
+      - { tool: index_folder, path: "/abs/project" }
+      - { tool: get_blast_radius, repo: "owner/name", symbol: "UserModel" }
     token_weight: low
 
-  # GitHub MCP (deferred - 26K tokens if loaded)
-  - name: github
+  # DEFERRED: codebase distillation (high ROI for big repos)
+  - name: ai_distiller
     transport: stdio
-    command: "npx -y @modelcontextprotocol/server-github@2025.4.8"
+    command: "npx -y @janreges/ai-distiller-mcp@1.6.0"
+    defer_loading: true
+    tags: [codebase, distillation, api, compression, tree-sitter]
+    description: "Distills codebases to public APIs/types (90%+ context reduction on large repos)."
+    input_examples:
+      - { tool: distill_directory, directory_path: "/abs/project", exclude_patterns: ".*/**" }
+    token_weight: low
+
+  # DEFERRED: whole-repo packing
+  - name: repomix
+    transport: stdio
+    command: "npx -y repomix@1.19.0 --mcp"
+    defer_loading: true
+    tags: [codebase, pack, bundle, compression, context]
+    description: >
+      Packs a repository into one AI-readable file, honouring .gitignore. Packed output
+      only lives as long as the server process, so read it in the same session.
+    input_examples:
+      - { tool: pack_codebase, directory: "/abs/project", compress: true }
+    token_weight: medium
+
+  # DEFERRED: language-server symbol navigation
+  - name: serena
+    transport: stdio
+    # 2.1.0 defaults to a single REPL tool; `--agent-interface tools` exposes find_symbol etc.
+    command: "uvx --from serena-agent==2.1.0 serena start-mcp-server --context ide --project-from-cwd --agent-interface tools --enable-web-dashboard false --open-web-dashboard false"
+    defer_loading: true
+    tags: [codebase, symbols, references, lsp, refactor, navigation]
+    description: >
+      Language-server backed symbol lookup, references and renames. Licensed GPL-3.0; run as
+      a separate process, not bundled. Creates .serena/ in the project.
+    input_examples:
+      - { tool: find_symbol, name_path_pattern: "UserModel" }
+    token_weight: medium
+
+  # DEFERRED: library documentation
+  - name: context7
+    transport: stdio
+    command: "npx -y @upstash/context7-mcp@4.9.20"
+    defer_loading: true
+    tags: [docs, documentation, library, api, reference]
+    description: "Current, version-specific library documentation and code examples."
+    input_examples:
+      - { tool: resolve-library-id, libraryName: "fastmcp", query: "stdio client" }
+    token_weight: low
+
+  # DISCOVERY ONLY: braindrain never connects to this server. Add it to your IDE to use it.
+  - name: github
+    transport: http
+    url: "https://api.githubcopilot.com/mcp/"
     defer_loading: true
     hot_tools: [create_pull_request]
     tags: [git, pr, issues, commits, review]
     roles: [project-comms]
     bundles: [comms]
-    description: "GitHub operations: PR creation, issue management, code review."
-    env:
-      GITHUB_PERSONAL_ACCESS_TOKEN: "${GITHUB_TOKEN}"
+    description: >
+      GitHub's hosted MCP server: PRs, issues, code review. Discovery-only: connect it in
+      your IDE, or use the gh CLI.
     token_weight: high
 
-  # DEFERRED: codebase distillation (high ROI for big repos)
-  - name: ai_distiller
-    transport: stdio
-    command: "npx -y @janreges/ai-distiller-mcp@1.4.0"
-    defer_loading: true
-    tags: [codebase, distillation, api, compression, tree-sitter]
-    description: "Distills codebases to public APIs/types (90%+ context reduction on large repos)."
-    token_weight: low
-
-  # DEFERRED: token-efficient editing (line-range reads + safe patching)
-  - name: text_editor
-    transport: stdio
-    command: "uvx mcp-text-editor==1.0.2"
-    defer_loading: true
-    tags: [editing, line-oriented, patching, token-efficient]
-    description: "Line-oriented text editing server to avoid full-file reads."
-    token_weight: low
-
-  # DEFERRED: dependency-aware file importance scoring
-  - name: filescope
-    transport: stdio
-    # Install/build: https://github.com/admica/FileScopeMCP then point to the built server entry.
-    # Example: node /path/to/FileScopeMCP/mcp-server.js --base-dir=/path/to/project
-    command: "node ${FILESCOPE_MCP_SERVER_JS:-/usr/local/bin/filescope-mcp-server.js} --base-dir=${FILESCOPE_BASE_DIR:-.}"
-    defer_loading: true
-    tags: [dependency-graph, file-importance, visualization, mermaid]
-    description: "Scores files by importance from dependency graph; can output Mermaid diagrams."
-    token_weight: medium
-
-  # DEFERRED: semantic search / chunk retrieval
-  - name: sourcerer
-    transport: stdio
-    command: "sourcerer"
-    defer_loading: true
-    tags: [semantic-search, embeddings, code-navigation]
-    description: "Semantic code search MCP (local-first fallback, optional cloud embeddings)."
-    env:
-      OPENAI_API_KEY: "${OPENAI_API_KEY}"
-      OLLAMA_HOST: "${OLLAMA_HOST}"
-    token_weight: medium
-
 # ─── WORKFLOWS ─────────────────────────────────────────────────
-# ─── WORKFLOWS ─────────────────────────────────────────────────
+# Step form: a plain "tool.method", or a mapping with
+#   id         name used by later steps' args_from (default: the method)
+#   args       fixed tool arguments
+#   arg_map    tool argument: workflow argument
+#   args_from  tool argument: <step id>.<output field>
+#   requires   workflow arguments without which the step is skipped
+# `path` is resolved to an absolute path and is every server's working directory.
 workflows:
   - name: prime_cursor_orchestration
     description: "Prime workspace for Cursor planning — rules, agents, hooks, skills, audit scripts."
@@ -180,11 +191,20 @@ workflows:
       - { path: ".", dry_run: true }
 
   - name: ingest_codebase
-    description: "Full codebase indexing. Run once per project, then use incremental."
+    description: "Full codebase indexing. Safe to re-run: the symbol index updates incrementally."
     steps:
-      - ai_distiller.distill
-      - repo_mapper.generate
-      - jcodemunch.index
+      - name: ai_distiller.distill_directory
+        arg_map: { directory_path: path }
+        args: { exclude_patterns: ".*/**" }
+      - name: repomix.pack_codebase
+        id: pack
+        arg_map: { directory: path }
+        args: { compress: true }
+      - name: repomix.read_repomix_output
+        args_from: { outputId: pack.outputId }
+      - name: jcodemunch.index_folder
+        id: index
+        args: { use_ai_summaries: false }
     options:
       # Run distiller first only when the tree is large enough to benefit
       distiller_when_file_count_gt: 200
@@ -193,38 +213,57 @@ workflows:
     token_budget: 2000
     plan_before_run: false
     input_examples:
-      - { path: "./src", mode: "new_project" }
-      - { path: "./src", mode: "incremental", since_commit: "HEAD~10" }
+      - { path: "." }
+      - { path: "./src" }
 
   - name: refactor_prep_token_light
-    description: "Token-light prep: filescope + line editor; heavy map only when budget allows."
+    description: "Token-light prep: symbol lookup; index and blast radius only when budget allows."
     steps:
-      - filescope.analyze
-      - text_editor.get_project_structure
-      - repo_mapper.dependency_graph
-      - jcodemunch.get_affected_symbols
+      - name: serena.find_symbol
+        arg_map: { name_path_pattern: symbol }
+      - name: serena.find_referencing_symbols
+        requires: [file]
+        arg_map: { name_path: symbol, relative_path: file }
+      - name: jcodemunch.index_folder
+        id: index
+        args: { use_ai_summaries: false }
+      - name: jcodemunch.get_blast_radius
+        arg_map: { symbol: symbol }
+        args_from: { repo: index.repo }
     options:
-      include_repo_mapper_when_token_budget_gte: 2000
+      required_args: [symbol]
+      heavy_tools_when_token_budget_gte: 2000
     executes_in: sandbox
     model: tier_local
     token_budget: 1500
     plan_before_run: true
     input_examples:
-      - { path: ".", token_budget: 1200, change_description: "rename auth helper" }
-      - { path: "./src", token_budget: 2500, files: ["./src/auth/"] }
+      - { path: ".", symbol: "UserModel", token_budget: 1200 }
+      - { path: ".", symbol: "UserModel", file: "src/models.py", token_budget: 2500 }
 
   - name: refactor_prep
-    description: "Blast radius analysis: affected files/symbols for a proposed change."
+    description: "Blast radius analysis: definition, references and dependents of a symbol."
     steps:
-      - repo_mapper.dependency_graph
-      - jcodemunch.get_affected_symbols
+      - name: serena.find_symbol
+        arg_map: { name_path_pattern: symbol }
+      - name: serena.find_referencing_symbols
+        requires: [file]
+        arg_map: { name_path: symbol, relative_path: file }
+      - name: jcodemunch.index_folder
+        id: index
+        args: { use_ai_summaries: false }
+      - name: jcodemunch.get_blast_radius
+        arg_map: { symbol: symbol }
+        args_from: { repo: index.repo }
+    options:
+      required_args: [symbol]
     executes_in: sandbox
     model: tier_local
     token_budget: 3000
     plan_before_run: true
     input_examples:
-      - { files: ["./auth/"], change_description: "migrate to JWT" }
-      - { symbol: "UserModel", change_type: "schema_change" }
+      - { path: ".", symbol: "UserModel" }
+      - { path: ".", symbol: "UserModel", file: "src/models.py" }
 
 # ─── MODEL TIERS (for later phases) ───────────────────────────
 models:

@@ -98,8 +98,11 @@ Set `embeddings.default_provider` (default: `lmstudio_local`). Programmatic help
 
 **Token-efficient workflows** (also in `hub_config.yaml`):
 
-- `ingest_codebase` — runs `ai_distiller` first only when repo file count exceeds `options.distiller_when_file_count_gt` (default 200).
-- `refactor_prep_token_light` — `filescope` + `text_editor` before `repo_mapper` / `jcodemunch` when `token_budget` &lt; 2000.
+- `ingest_codebase` — packs the project with `repomix` and indexes it with `jcodemunch`. Runs `ai_distiller` first only when the file count exceeds `options.distiller_when_file_count_gt` (default 200).
+- `refactor_prep` — looks up `symbol` with `serena`, indexes the project with `jcodemunch`, then reports its blast radius. Pass `file` as well to include references.
+- `refactor_prep_token_light` — the same, but skips `jcodemunch` when `token_budget` &lt; 2000 (`options.heavy_tools_when_token_budget_gte`).
+
+A run returns `status` and `failed_steps`; a tool that reports an error counts as a failed step. The first run downloads the servers, so expect it to be slow. `refactor_prep` creates `.serena/project.yml` in the target project if it has none.
 
 **Benchmark harness** (machine-local report under `.braindrain/plan-reports/`):
 
@@ -545,7 +548,6 @@ Environment variables (copy `.env.example` to `.env.dev` to start):
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BRAINDRAIN_CONFIG`                 | Override config file path                                                                                                                     |
 | `BRAINDRAIN_LAUNCHER_PATH`          | Absolute path to the `config/braindrain` launcher. Set automatically by `install.sh`. Required by `prime_workspace()` and `configure_mcp.py`. |
-| `GITHUB_TOKEN`                      | Enables the deferred GitHub MCP tool                                                                                                          |
 | `LMSTUDIO_BASE_URL`                 | LM Studio OpenAI-compatible API (default: `http://localhost:1234/v1`)                                                                         |
 | `LMSTUDIO_EMBED_MODEL`              | Embedding model name for LM Studio (see `embeddings.providers.lmstudio_local`)                                                                |
 | `OLLAMA_HOST`                       | Ollama API base (default: `http://localhost:11434`)                                                                                           |

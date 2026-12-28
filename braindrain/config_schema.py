@@ -132,6 +132,8 @@ class MCPToolEntry(_ExtraIgnoreModel):
     roles: list[str] = Field(default_factory=list)
     bundles: list[str] = Field(default_factory=list)
     hot_tools: list[str] = Field(default_factory=list)
+    startup_timeout_s: float = Field(default=180.0, gt=0)
+    call_timeout_s: float = Field(default=300.0, gt=0)
 
 
 class WorkflowEntry(_ExtraIgnoreModel):

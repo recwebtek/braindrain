@@ -19,6 +19,8 @@ class MCPToolConfig:
     token_weight: str = "medium"
     roles: list[str] = field(default_factory=list)
     bundles: list[str] = field(default_factory=list)
+    startup_timeout_s: float = 180.0
+    call_timeout_s: float = 300.0
 
 
 @dataclass

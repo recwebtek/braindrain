@@ -54,7 +54,7 @@ Use this sequence to avoid wasting context tokens on environment probing and lar
   - `rerank_provider: none | lexical | mixedbread | auto`
   - `lexical` = offline; `auto` = Mixedbread when `MIXEDBREAD_API_KEY` is set, else lexical.
 - **Embeddings** (`embeddings` in `hub_config.yaml`) are for future semantic workflows — local-first: `lmstudio_local`, `ollama_local`, then cloud. Not used by default `search_index`.
-- Token-light workflows: `ingest_codebase` (conditional `ai_distiller`), `refactor_prep_token_light` (filescope + editor before heavy map when budget is low).
+- Token-light workflows: `ingest_codebase` (conditional `ai_distiller`), `refactor_prep_token_light` (symbol lookup first; index and blast radius only when the budget allows).
 
 ### Session compaction
 
