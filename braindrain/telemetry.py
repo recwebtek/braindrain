@@ -63,9 +63,12 @@ def estimate_claude_tokens(text: str) -> int:
 # Paths: /Users/..., /Volumes/..., /home/..., /root/...
 _PATH_RE = re.compile(r"(/Users/|/Volumes/|/home/|/root/)([^\s'\",;]+)")
 # API Keys: OpenAI/Anthropic (sk-), Groq (gsk_), HuggingFace (hf_), Google AI (AIza),
-# AWS (AKIA/ASIA), Slack (xoxb/xoxp/...)
+# AWS (AKIA/ASIA), Slack (xoxb/xoxp/...), GitHub (ghp_/gho_/..., github_pat_),
+# GitLab (glpat-), npm (npm_), Stripe (sk_live_/rk_live_/...)
 _KEY_RE = re.compile(
-    r"(sk-[a-zA-Z0-9-]{20,}|gsk_[a-zA-Z0-9]{20,}|hf_[a-zA-Z0-9]{20,}|AIza[a-zA-Z0-9_-]{35,}|A[KS]IA[A-Z0-9]{16,}|xox[bparc]-[a-zA-Z0-9-]{12,})",
+    r"(sk-[a-zA-Z0-9-]{20,}|gsk_[a-zA-Z0-9]{20,}|hf_[a-zA-Z0-9]{20,}|AIza[a-zA-Z0-9_-]{35,}|A[KS]IA[A-Z0-9]{16,}|xox[bparc]-[a-zA-Z0-9-]{12,}"
+    r"|gh[pousr]_[a-zA-Z0-9]{36,}|github_pat_[a-zA-Z0-9_]{40,}|glpat-[a-zA-Z0-9_-]{20,}"
+    r"|npm_[a-zA-Z0-9]{36,}|[rs]k_(?:live|test)_[a-zA-Z0-9]{16,})",
     re.IGNORECASE,
 )
 # Generic secrets: password=value, "secret": "value", api_key: token
@@ -187,6 +190,16 @@ class TelemetrySession:
                         and "akia" not in val_lower
                         and "asia" not in val_lower
                         and "xox" not in val_lower
+                        and "ghp_" not in val_lower
+                        and "gho_" not in val_lower
+                        and "ghu_" not in val_lower
+                        and "ghs_" not in val_lower
+                        and "ghr_" not in val_lower
+                        and "github_pat_" not in val_lower
+                        and "glpat-" not in val_lower
+                        and "npm_" not in val_lower
+                        and "k_live_" not in val_lower
+                        and "k_test_" not in val_lower
                         and "password" not in val_lower
                         and "secret" not in val_lower
                         and "token" not in val_lower

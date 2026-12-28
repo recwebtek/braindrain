@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from braindrain.telemetry import TelemetrySession
 
 
@@ -101,3 +103,16 @@ def test_redacts_non_string_values_under_sensitive_keys(tmp_path: Path) -> None:
     assert sanitized["secret"] is None
     assert sanitized["auth_token"] is False
     assert sanitized["saved_tokens"] == 7
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["ghp_", "gho_", "ghs_", "github_pat_", "glpat-", "npm_", "sk_live_", "rk_test_"],
+)
+def test_redacts_code_host_and_payment_keys(tmp_path: Path, prefix: str) -> None:
+    # Built at runtime so secret scanners don't flag this file.
+    key = prefix + "a1B2" * 12
+    session = _session(tmp_path)
+    assert session.sanitize(f"pushed with {key} ok") == "pushed with [REDACTED_KEY] ok"
+    plain = f"the {prefix} prefix alone is fine"
+    assert session.sanitize(plain) == plain

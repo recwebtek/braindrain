@@ -22,6 +22,7 @@ Synced with **v1.1.0** cut. Move items to **Done** when merged; keep bullets con
 ## Open
 
 - [ ] Track the test files that `tests/` ignore rules still keep local, so CI runs them
+- [ ] Decide how to redact secrets in the local memory stores without stripping file paths from them
 - [ ] Review the open bot PRs and close the ones v1.1.0 covers
 - [ ] Define L1 retention policy for `.braindrain/` and continual-learning index (document in README + this file)
 - [ ] Implement LLM wiki / admin-ops flows per `.cursor/plans/*` and link implementation PRs here

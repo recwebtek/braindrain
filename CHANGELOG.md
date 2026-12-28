@@ -22,9 +22,13 @@ First tagged release. It covers everything merged since 1.0.3.
 
 - Plan actions can no longer read or write plan files outside the project's plan folders.
 - Branch, ref and PR values that start with `-` are rejected before they reach `git` or `gh`.
-- Token checkpoints and telemetry redact secrets in more places, including non-string values.
+- Token checkpoints and telemetry redact secrets in more places, including non-string values and GitHub, GitLab, npm and Stripe keys.
 - FastMCP moves to 3.4.17 and `mcp` to 1.30.0, which fix published advisories. Both now have upper bounds, so a new major version can't be installed by accident.
 - The plan audit history export embeds its data safely when a plan name contains HTML.
+
+### Fixed
+
+- Ending a session with a very large summary no longer hangs the server.
 
 ### For users
 
