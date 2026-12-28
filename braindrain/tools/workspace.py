@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
+from braindrain import __version__
+
 
 def get_env_context_impl(probe_env_context, refresh: bool = False) -> dict:
     result = probe_env_context(refresh=refresh)
@@ -104,6 +106,6 @@ async def ping_impl(config) -> dict:
     return {
         "status": "ok",
         "service": "braindrain",
-        "version": config.get("version", "1.0.3"),
+        "version": config.get("version", __version__),
         "timestamp": datetime.now().isoformat(),
     }

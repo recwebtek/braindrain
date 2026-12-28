@@ -1,8 +1,16 @@
 # TODOs (release-aligned)
 
-Synced with **v1.0.3** cut. Move items to **Done** when merged; keep bullets concrete.
+Synced with **v1.1.0** cut. Move items to **Done** when merged; keep bullets concrete.
 
 **Local-only** drafts belong under **`.devdocs/`** (gitignored). This file is what we ship for public tracking.
+
+## Done (v1.1.0)
+
+- [x] Security fixes and dependency caps
+- [x] Working codebase workflows and an updated tool catalog
+- [x] `braindrain_doctor` and `native_surface_mode`
+- [x] Plan audit history MCP App
+- [x] CI for the test suite, lint and formatting
 
 ## Done (v1.0.3)
 
@@ -13,7 +21,8 @@ Synced with **v1.0.3** cut. Move items to **Done** when merged; keep bullets con
 
 ## Open
 
-- [ ] Run full test suite beyond scriptlib when `tests/` ignore rules are expanded or CI is added for the whole tree
+- [ ] Track the test files that `tests/` ignore rules still keep local, so CI runs them
+- [ ] Review the open bot PRs and close the ones v1.1.0 covers
 - [ ] Define L1 retention policy for `.braindrain/` and continual-learning index (document in README + this file)
 - [ ] Implement LLM wiki / admin-ops flows per `.cursor/plans/*` and link implementation PRs here
 - [ ] Verify `gh`/SSH remote for `recwebtek/braindrain` in all contributor environments (document host alias if required)
