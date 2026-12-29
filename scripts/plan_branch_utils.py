@@ -549,6 +549,9 @@ def branch_ref_exists(repo_root: Path, branch: str) -> bool:
 
 def create_branch_ref(repo_root: Path, branch: str, base_branch: str) -> tuple[bool, str]:
     """Create local branch without checkout. Returns (ok, message)."""
+    for ref in (branch, base_branch):
+        if ref.strip().startswith("-"):
+            return False, f"invalid branch name: {ref}"
     if branch_ref_exists(repo_root, branch):
         return True, "already_exists"
     try:

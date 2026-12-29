@@ -256,3 +256,13 @@ def test_resolve_plan_branch_prefers_frontmatter(tmp_git_repo: Path) -> None:
     assert mod.resolve_plan_branch(plan) == "feature/custom-branch"
     inferred = mod.branch_name_for_plan(plan)
     assert inferred != "feature/custom-branch"
+
+
+def test_option_like_branch_cannot_delete_a_branch(tmp_git_repo: Path) -> None:
+    _add_branch_with_commit(tmp_git_repo, "victim")
+    plan = tmp_git_repo / ".cursor" / "plans" / "evil.plan.md"
+    plan.write_text("---\nbranch: -D\nbase_branch: victim\n---\n# Evil\n", encoding="utf-8")
+    result = _run_guard(tmp_git_repo, ".cursor/plans/evil.plan.md")
+    assert result["ok"] is False
+    assert "invalid branch name" in result["error"]
+    assert _branch_head(tmp_git_repo, "victim")

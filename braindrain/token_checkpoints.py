@@ -71,6 +71,7 @@ def append_checkpoint(
         "context_tags": list(context_tags or []),
         "note": note,
     }
+    row = telemetry.sanitize(row)
 
     with open(out_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")

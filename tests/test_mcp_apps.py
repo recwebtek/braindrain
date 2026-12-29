@@ -6,6 +6,9 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
+
+from braindrain.mcp_apps import plan_actions
 from braindrain.mcp_apps.constants import PLAN_BOARD_URI, SIGINT_MAP_URI, TOKEN_DASHBOARD_URI
 from braindrain.mcp_apps.data import (
     _group_plan_rows,
@@ -17,10 +20,12 @@ from braindrain.mcp_apps.data import (
     load_token_checkpoints,
 )
 from braindrain.mcp_apps.html import plan_board_html, sigint_map_html, token_dashboard_html
+from braindrain.mcp_apps.plan_actions import archive_plan, dispatch_plan_board_action
 from braindrain.mcp_apps.plan_enrich import (
     enrich_plan_groups,
     parse_master_disposition_tables,
 )
+from braindrain.mcp_apps.plan_paths import PlanPathError, resolve_plan_path
 from braindrain.mcp_apps.sigint_data import build_sigint_map_payload
 from braindrain.observer import BrainEvent, ObserverStore
 from braindrain.server import mcp
@@ -835,3 +840,112 @@ def test_mcp_sigint_resource_registered():
     resources = asyncio.run(mcp.list_resources())
     uris = {str(r.uri) for r in resources}
     assert SIGINT_MAP_URI in uris
+
+
+def _write_outside_plan(tmp_path: Path) -> tuple[Path, Path]:
+    repo = tmp_path / "repo"
+    (repo / "plans").mkdir(parents=True)
+    outside = tmp_path / "outside.plan.md"
+    outside.write_text("---\ndisposition: active\n---\n# Outside\n", encoding="utf-8")
+    return repo, outside
+
+
+@pytest.mark.parametrize("source", ["../outside.plan.md", "plans/../../outside.plan.md", "a\0b"])
+def test_resolve_plan_path_rejects_escape(tmp_path: Path, source: str):
+    repo, _ = _write_outside_plan(tmp_path)
+    with pytest.raises(PlanPathError):
+        resolve_plan_path(repo, source)
+
+
+def test_resolve_plan_path_rejects_escape_even_when_basename_exists(tmp_path: Path):
+    repo, _ = _write_outside_plan(tmp_path)
+    (repo / "plans" / "outside.plan.md").write_text("# Decoy\n", encoding="utf-8")
+    with pytest.raises(PlanPathError):
+        resolve_plan_path(repo, "../outside.plan.md")
+
+
+def test_resolve_plan_path_rejects_symlink_out_of_repo(tmp_path: Path):
+    repo, outside = _write_outside_plan(tmp_path)
+    (repo / "plans" / "link.plan.md").symlink_to(outside)
+    for source in ("plans/link.plan.md", "link.plan.md"):
+        with pytest.raises(PlanPathError):
+            resolve_plan_path(repo, source)
+
+
+def test_resolve_plan_path_keeps_ide_folder_fallback(tmp_path: Path):
+    plan = tmp_path / ".cursor" / "plans" / "demo.plan.md"
+    plan.parent.mkdir(parents=True)
+    plan.write_text("# Demo\n", encoding="utf-8")
+    assert resolve_plan_path(tmp_path, "demo.plan.md") == plan.resolve()
+    assert not resolve_plan_path(tmp_path, "missing.plan.md").exists()
+
+
+@pytest.mark.parametrize("action", ["audit", "archive", "cancel_plan", "set_disposition"])
+def test_plan_board_actions_refuse_plans_outside_repo(tmp_path: Path, action: str):
+    repo, outside = _write_outside_plan(tmp_path)
+    before = outside.read_text(encoding="utf-8")
+    payload = dispatch_plan_board_action(
+        path=str(repo),
+        action=action,
+        source="../outside.plan.md",
+        confirm=True,
+        force=True,
+        disposition="backlogged",
+    )
+    assert payload["action_result"]["ok"] is False
+    assert "outside the repo root" in payload["action_result"]["reason"]
+    assert outside.read_text(encoding="utf-8") == before
+
+
+def test_archive_refuses_symlinked_archive_dir(tmp_path: Path):
+    repo, _ = _write_outside_plan(tmp_path)
+    plan = repo / "plans" / "demo.plan.md"
+    plan.write_text("---\ndisposition: active\n---\n# Demo\n", encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (repo / "plans" / ".plan.archives").symlink_to(elsewhere)
+    with pytest.raises(PlanPathError):
+        archive_plan(path=str(repo), source="plans/demo.plan.md", confirm=True)
+    assert "disposition: active" in plan.read_text(encoding="utf-8")
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_enrich_plan_groups_survives_escaping_source(tmp_path: Path):
+    repo, _ = _write_outside_plan(tmp_path)
+    group = {"seq": 1, "plan": "Evil", "source": "../outside.plan.md", "items": []}
+    enriched = enrich_plan_groups([group], repo_root=repo, master_md="")
+    assert "plan_abs_path" not in enriched[0]
+    assert enriched[0]["action_gates"]["archive"]["enabled"] is False
+
+
+def test_option_like_branch_and_pr_never_reach_subprocess(tmp_path: Path, monkeypatch):
+    def _fail(*args, **kwargs):
+        raise AssertionError(f"subprocess called: {args}")
+
+    monkeypatch.setattr(plan_actions.subprocess, "run", _fail)
+    assert plan_actions._branch_changed_files(tmp_path, "--output=/tmp/pwned") == []
+    assert plan_actions._resolve_pr_state("--web") == "none"
+
+
+def test_audit_ignores_option_like_pr(tmp_path: Path):
+    plan = tmp_path / "plans" / "demo.plan.md"
+    plan.parent.mkdir(parents=True)
+    plan.write_text(
+        '---\ntodos:\n  - id: t1\n    content: "Done"\n    status: completed\n'
+        'disposition: active\npr: "--web"\n---\n# Demo\n',
+        encoding="utf-8",
+    )
+    audit = plan_actions.audit_plan_implementation(path=str(tmp_path), source="plans/demo.plan.md")
+    assert audit["pr"] is None
+    assert audit["action_gates"]["merge_ready"]["enabled"] is False
+
+
+def test_continue_refuses_option_like_branch(tmp_path: Path):
+    plan = tmp_path / "plans" / "demo.plan.md"
+    plan.parent.mkdir(parents=True)
+    plan.write_text("---\ndisposition: active\nbranch: -D\n---\n# Demo\n", encoding="utf-8")
+    result = plan_actions.enqueue_plan_continue(
+        path=str(tmp_path), source="plans/demo.plan.md", confirm=True
+    )
+    assert result == {"ok": False, "reason": "Invalid branch name: -D"}
+    assert not (tmp_path / ".cursor" / ".gitops-queue.json").exists()

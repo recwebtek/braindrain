@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from braindrain.mcp_apps.plan_gates import compute_action_gates
-from braindrain.mcp_apps.plan_paths import resolve_plan_path
+from braindrain.mcp_apps.plan_paths import PlanPathError, resolve_plan_path, resolve_within_root
 
 _PATH_RE = re.compile(
     r"`([^`]+)`|"
@@ -21,6 +21,11 @@ _PATH_RE = re.compile(
 )
 _FILE_EXT_RE = re.compile(r"\b((?:[\w.-]+/)+[\w.-]+\.(?:py|md|yaml|yml|json|toml))\b")
 _CONFIDENCE_ORDER = {"high": 3, "medium": 2, "low": 1}
+
+
+def _looks_like_option(value: str) -> bool:
+    """True when git or gh would parse this frontmatter value as a flag."""
+    return value.strip().startswith("-")
 
 
 def _ensure_scripts_importable(repo_root: Path) -> None:
@@ -89,7 +94,7 @@ def _todo_plan_snippet(plan_text: str, todo: dict[str, str]) -> str:
 
 def _branch_changed_files(repo_root: Path, branch: str) -> list[str]:
     branch = branch.strip()
-    if not branch or branch in {"—", "-", "none", "n/a"}:
+    if not branch or branch in {"—", "none", "n/a"} or _looks_like_option(branch):
         return []
     for base_ref in ("main", "master", "origin/main", "origin/master"):
         try:
@@ -167,7 +172,7 @@ def _load_plan_text(repo_root: Path, source: str) -> tuple[Path, str]:
 
 
 def _resolve_pr_state(pr_url: str, *, timeout: float = 8.0) -> str:
-    if not pr_url:
+    if not pr_url or _looks_like_option(pr_url):
         return "none"
     try:
         proc = subprocess.run(
@@ -305,6 +310,8 @@ def audit_plan_implementation(
             proposals.append(proposal)
 
     pr_url = str(fm.get("pr") or "").strip()
+    if _looks_like_option(pr_url):
+        pr_url = ""
     pr_state = _resolve_pr_state(pr_url) if pr_url else "none"
     pr = {"label": "PR", "url": pr_url, "state": pr_state} if pr_url else None
 
@@ -510,6 +517,8 @@ def archive_plan(
     )
 
     plan_path, text = _load_plan_text(repo_root, source)
+    # Check before writing: a symlinked archive dir could point outside the repo.
+    archive_dir = resolve_within_root(repo_root, plan_path.parent / ".plan.archives")
     if force:
         note = (cancel_note or "").strip() or "Cancelled — outdated or superseded plan."
         todos = parse_frontmatter_todos(text)
@@ -526,7 +535,6 @@ def archive_plan(
         updated = set_frontmatter_key(updated, "archived", "true")
     plan_path.write_text(updated, encoding="utf-8")
 
-    archive_dir = plan_path.parent / ".plan.archives"
     archive_dir.mkdir(parents=True, exist_ok=True)
     dest = archive_dir / plan_path.name
     if dest.exists():
@@ -590,6 +598,8 @@ def enqueue_plan_continue(*, path: str, source: str, confirm: bool = False) -> d
     branch = str(fm.get("branch") or "").strip()
     if not branch or branch in {"—", "-"}:
         branch = branch_name_for_plan(plan_path)
+    if _looks_like_option(branch):
+        return {"ok": False, "reason": f"Invalid branch name: {branch}"}
     base = resolve_base_branch(repo_root)
     created = False
     if not branch_ref_exists(repo_root, branch):
@@ -666,44 +676,47 @@ def dispatch_plan_board_action(
         return build_plan_board_payload(path=path)
 
     result: dict[str, Any]
-    if action_key == "audit":
-        result = audit_plan_implementation(path=path, source=source, dry_run=dry_run)
-    elif action_key == "apply_sync":
-        result = apply_plan_todo_sync(
-            path=path,
-            source=source,
-            proposals=proposals or [],
-            confirm=confirm,
-        )
-    elif action_key == "merge_ready":
-        result = mark_plan_merge_ready(path=path, source=source, confirm=confirm)
-    elif action_key == "archive":
-        result = archive_plan(path=path, source=source, confirm=confirm, force=force)
-    elif action_key in {"cancel_plan", "force_archive"}:
-        result = archive_plan(
-            path=path,
-            source=source,
-            confirm=confirm,
-            force=True,
-            cancel_note=cancel_note,
-        )
-    elif action_key == "continue":
-        result = enqueue_plan_continue(path=path, source=source, confirm=confirm)
-    elif action_key == "research":
-        result = plan_board_handoff(action="research", source=source, branch=branch)
-    elif action_key == "handoff_continue":
-        result = plan_board_handoff(action="continue", source=source, branch=branch)
-    elif action_key == "masterplan":
-        result = run_masterplan_refresh(path=path)
-    elif action_key in {"set_disposition", "disposition"}:
-        result = set_plan_disposition(
-            path=path,
-            source=source,
-            disposition=disposition,
-            confirm=confirm,
-        )
-    else:
-        result = {"ok": False, "reason": f"Unknown action: {action_key}"}
+    try:
+        if action_key == "audit":
+            result = audit_plan_implementation(path=path, source=source, dry_run=dry_run)
+        elif action_key == "apply_sync":
+            result = apply_plan_todo_sync(
+                path=path,
+                source=source,
+                proposals=proposals or [],
+                confirm=confirm,
+            )
+        elif action_key == "merge_ready":
+            result = mark_plan_merge_ready(path=path, source=source, confirm=confirm)
+        elif action_key == "archive":
+            result = archive_plan(path=path, source=source, confirm=confirm, force=force)
+        elif action_key in {"cancel_plan", "force_archive"}:
+            result = archive_plan(
+                path=path,
+                source=source,
+                confirm=confirm,
+                force=True,
+                cancel_note=cancel_note,
+            )
+        elif action_key == "continue":
+            result = enqueue_plan_continue(path=path, source=source, confirm=confirm)
+        elif action_key == "research":
+            result = plan_board_handoff(action="research", source=source, branch=branch)
+        elif action_key == "handoff_continue":
+            result = plan_board_handoff(action="continue", source=source, branch=branch)
+        elif action_key == "masterplan":
+            result = run_masterplan_refresh(path=path)
+        elif action_key in {"set_disposition", "disposition"}:
+            result = set_plan_disposition(
+                path=path,
+                source=source,
+                disposition=disposition,
+                confirm=confirm,
+            )
+        else:
+            result = {"ok": False, "reason": f"Unknown action: {action_key}"}
+    except PlanPathError as exc:
+        result = {"ok": False, "reason": str(exc)}
 
     payload = build_plan_board_payload(path=path)
     payload["action_result"] = result
