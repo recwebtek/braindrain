@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from braindrain.mcp_apps.plan_enrich import enrich_plan_groups
+from braindrain.plan_audit_history import build_history_snapshot, compact_history_snapshot
 from braindrain.telemetry import TelemetrySession
 from braindrain.token_checkpoints import default_checkpoint_path
 
@@ -270,6 +271,19 @@ def build_token_dashboard_payload(
         "checkpoints": checkpoints,
         "checkpoint_path": str(default_checkpoint_path(root)),
         "session_log": str(telemetry.log_file),
+    }
+
+
+def build_plan_audit_history_payload(
+    *, path: str | None = None, window_days: int = 0
+) -> dict[str, Any]:
+    """Bounded payload for the plan audit history MCP App."""
+    root = _resolve_root(path)
+    snapshot = build_history_snapshot(root, window_days=window_days or None, max_points=60)
+    return {
+        **compact_history_snapshot(snapshot),
+        # Lets the app's Refresh button repeat the same request.
+        "request": {"path": str(root), "window_days": window_days},
     }
 
 

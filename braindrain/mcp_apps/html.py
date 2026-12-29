@@ -480,14 +480,14 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 """
 
 
-def _html_page(title: str, render_js: str) -> str:
+def _html_page(title: str, render_js: str, *, extra_css: str = "") -> str:
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title}</title>
-  <style>{_BASE_CSS}</style>
+  <style>{_BASE_CSS}{extra_css}</style>
 </head>
 <body>
   <div class="wrap">
@@ -920,6 +920,7 @@ function renderDashboard(raw) {
   let controlsHtml = `
     <div class="toolbar">
       <button id="run-masterplan" type="button">Run /masterplan</button>
+      <button id="open-history" type="button">History</button>
       <span class="hint" id="masterplan-status"></span>
       <label>Disposition
         <select id="disp-filter">
@@ -1338,6 +1339,14 @@ function renderDashboard(raw) {
       } finally {
         masterplanBtn.disabled = false;
       }
+    });
+  }
+
+  const historyBtn = document.getElementById("open-history");
+  if (historyBtn) {
+    historyBtn.addEventListener("click", function() {
+      sendChatMessage("Open the plan audit history with show_plan_audit_history (path: " + session.projectRoot + ").");
+      if (masterplanStatus) masterplanStatus.textContent = "History request sent to chat";
     });
   }
 

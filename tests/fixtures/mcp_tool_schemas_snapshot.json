@@ -913,6 +913,27 @@
     }
   },
   {
+    "name": "poll_plan_audit_history",
+    "description": "App-only refresh for the plan audit history iframe (not for the model).",
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "default": "",
+          "type": "string",
+          "description": "Project root containing `.braindrain/plan-reports/`. Default: server project root."
+        },
+        "window_days": {
+          "default": 0,
+          "type": "integer",
+          "description": "Only include audits from the last N days. Default: 0, all of them."
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": null
+  },
+  {
     "name": "poll_plan_board",
     "description": "App-only refresh for the plan board iframe (not for the model).\n\nWhen ``action`` is set, dispatches plan-board mutations (audit, sync, archive,\ncontinue) and returns refreshed board payload plus ``action_result``.",
     "parameters": {
@@ -2748,6 +2769,27 @@
       "title": "SearchToolsOutput",
       "type": "object"
     }
+  },
+  {
+    "name": "show_plan_audit_history",
+    "description": "Open the plan audit history inline in the chat (MCP App).\n\nCharts how plan status, health scores and risks changed across past audits, and\nflags stalled plans. Use `show_plan_board` for the current state instead.",
+    "parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "default": "",
+          "type": "string",
+          "description": "Project root containing `.braindrain/plan-reports/`. Default: server project root."
+        },
+        "window_days": {
+          "default": 0,
+          "type": "integer",
+          "description": "Only include audits from the last N days. Default: 0, all of them."
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": null
   },
   {
     "name": "show_plan_board",

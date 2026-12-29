@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
 import json
 import uuid
 from pathlib import Path
 
 import pytest
 
+from braindrain.mcp_apps.audit_history_html import plan_audit_history_app_html
+from braindrain.mcp_apps.constants import PLAN_AUDIT_HISTORY_URI
+from braindrain.mcp_apps.data import build_plan_audit_history_payload
+from braindrain.mcp_apps.html import plan_board_html
 from braindrain.plan_audit_history import (
+    _downsample_series,
     append_history_jsonl_row,
     backfill_history_jsonl,
     build_history_snapshot,
@@ -19,6 +26,7 @@ from braindrain.plan_audit_history import (
     parse_plan_cards,
 )
 from braindrain.plan_audit_history_html import render_history_html
+from braindrain.server import mcp
 
 
 @pytest.fixture
@@ -245,6 +253,11 @@ def test_stalled_plan_flag(tmp_project_dir: Path) -> None:
     lc = next(x for x in snap["plan_lifecycles"] if x["slug"] == "foo_plan")
     assert lc["stalled"] is True
 
+    # Once a later audit no longer lists the plan, it is gone rather than stalled.
+    later = V11_REPORT.replace("foo", "bar").replace("2026-05-01", "2026-07-20")
+    _write_reports(tmp_project_dir, {"plan-audit-2026-07-20.md": later})
+    assert build_history_snapshot(tmp_project_dir)["alerts"]["stalled_plans"] == []
+
 
 def test_build_snapshot_skips_malformed(tmp_project_dir: Path) -> None:
     _write_reports(
@@ -293,11 +306,71 @@ def test_html_escapes_script_injection() -> None:
         "skipped": [],
     }
     html_out = render_history_html(snap)
+    embedded = html_out.split('id="snapshot-data">', 1)[1].split("</script>", 1)[0]
+    assert "<" not in embedded
+    assert json.loads(embedded) == snap
+
+
+@pytest.mark.parametrize("max_points", [1, 2, 7, 60, 99, 100, 500])
+def test_downsampling_keeps_the_latest_point(max_points: int) -> None:
+    series = [{"date": f"2026-{i:03}"} for i in range(100)]
+    sampled = _downsample_series(series, window_days=None, max_points=max_points)
+    assert len(sampled) == min(max_points, 100)
+    assert sampled[-1] == series[-1]
+    assert sampled == sorted(sampled, key=lambda p: p["date"])
+
+
+def _many_reports(count: int, plans: int) -> dict[str, str]:
+    card = V11_REPORT[V11_REPORT.index("- **Foo Plan**") :]
+    cards = "\n".join(card.replace("foo", f"foo_{i}") for i in range(plans))
+    head = V11_REPORT[: V11_REPORT.index("- **Foo Plan**")]
+    start = dt.date.today() - dt.timedelta(days=count - 1)
+    dates = [(start + dt.timedelta(days=i)).isoformat() for i in range(count)]
+    return {f"plan-audit-{d}.md": head.replace("2026-05-01", d) + cards for d in dates}
+
+
+def test_app_payload_is_bounded(tmp_project_dir: Path) -> None:
+    _write_reports(tmp_project_dir, _many_reports(count=120, plans=60))
+    payload = build_plan_audit_history_payload(path=str(tmp_project_dir))
+    assert len(json.dumps(payload)) < 25_000
+    assert len(payload["series"]) == 60
+    assert payload["series"][-1]["date"] == dt.date.today().isoformat()
+    assert len(payload["series"][-1]["plans"]) == 12
+    assert (len(payload["plan_lifecycles"]), payload["plan_lifecycles_total"]) == (20, 60)
+
+
+def test_window_limits_lifecycles_and_alerts(tmp_project_dir: Path) -> None:
+    old = V11_REPORT.replace("foo", "old").replace("2026-05-01", "2020-01-01")
+    _write_reports(tmp_project_dir, {"plan-audit-2020-01-01.md": old, **_many_reports(2, 1)})
+    full = build_history_snapshot(tmp_project_dir)
+    assert {lc["slug"] for lc in full["plan_lifecycles"]} == {"old_plan", "foo_0_plan"}
+    recent = build_history_snapshot(tmp_project_dir, window_days=30)
+    assert {lc["slug"] for lc in recent["plan_lifecycles"]} == {"foo_0_plan"}
+    assert all(a["date"] > "2020-01-01" for a in recent["alerts"]["coverage"])
+
+
+def test_app_payload_without_reports(tmp_project_dir: Path) -> None:
+    payload = build_plan_audit_history_payload(path=str(tmp_project_dir))
+    assert payload["summary"]["report_count"] == 0
+    assert payload["series"] == []
+
+
+def test_history_app_is_registered_and_bound() -> None:
+    tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
+    show, poll = tools["show_plan_audit_history"], tools["poll_plan_audit_history"]
     assert (
-        "<\\/script>" in html_out
-        or "</script><script>" not in html_out.split("snapshot-data")[1][:200]
+        show.meta["ui"]["resourceUri"] == poll.meta["ui"]["resourceUri"] == PLAN_AUDIT_HISTORY_URI
     )
-    assert len(snap["series"]) == 1
+    assert poll.meta["ui"]["visibility"] == ["app"]
+    assert PLAN_AUDIT_HISTORY_URI in {str(r.uri) for r in asyncio.run(mcp.list_resources())}
+
+
+def test_history_app_page_is_self_contained() -> None:
+    page = plan_audit_history_app_html()
+    assert 'callTool("poll_plan_audit_history"' in page
+    assert "ui/initialize" in page
+    assert "https://" not in page
+    assert "open-history" in plan_board_html()
 
 
 def test_compact_series_row_schema() -> None:
