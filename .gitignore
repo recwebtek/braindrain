@@ -94,6 +94,8 @@ tests/*
 !tests/fixtures/token_benchmark/**
 !tests/fixtures/mcp_tool_schemas_snapshot.json
 !tests/fake_mcp_tool_server.py
+!tests/test_version.py
+!tests/test_session_compaction.py
 
 # Ruler outputs at repo root (no leading dot)
 /AGENTS.md

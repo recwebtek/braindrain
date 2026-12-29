@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/recwebtek/braindrain/actions/workflows/ci.yml/badge.svg)](https://github.com/recwebtek/braindrain/actions/workflows/ci.yml)
 
-**Version:** V1.0.3  
-**Last Updated:** 2026-06-11
+**Version:** V1.1.0  
+**Last Updated:** 2026-12-28
 
 An MCP server that keeps AI agents lean. It stops context windows bloating with redundant tool definitions, large raw outputs, and repeated environment discovery — and gives agents the right information at the right time instead.
 
@@ -175,8 +175,10 @@ Cursor and other MCP App hosts can render interactive `ui://` HTML from braindra
 | ---- | ----------- |
 | `show_token_dashboard()` | Inline token savings snapshot (JSON via `get_token_dashboard` stays separate). |
 | `show_plan_board(path="")` | Interactive plan task board from `.braindrain/plan-reports/`. |
+| `show_plan_audit_history(path="", window_days=0)` | Trends across past plan audits: status counts, health scores, recurring risks and stalled plans. Also opens from **History** on the plan board. |
 | `show_sigint_map(path="", session_id="")` | Operational topology graph (session, tools, hooks, plans, external MCP peers). |
 | `poll_plan_board(...)` | **App-only** — refresh board and all plan-board write actions from the iframe (audit, sync, archive, disposition, masterplan). |
+| `poll_plan_audit_history(...)` | **App-only** — refresh the audit history from the iframe. |
 | `poll_sigint_map(...)` | **App-only** — refresh SIGINT map graph from the iframe (8s auto-poll). |
 
 **Plan board UI:** filters, per-plan disposition dropdown, Recheck/Apply sync, archive/cancel, timestamp tags, and open-in-editor flow. Full reference: [`braindrain/mcp_apps/PLAN_BOARD_UI.md`](braindrain/mcp_apps/PLAN_BOARD_UI.md).

@@ -47,17 +47,16 @@ def build_compact_package(
     max_items = 64
     max_item_len = 240
 
-    while _json_size(package) > max_bytes and max_items > 0:
+    # Stop at the smallest limits: a package that is still too big can't shrink further.
+    while _json_size(package) > max_bytes and (max_items > 1 or max_item_len > 40):
         max_items = max(1, max_items // 2)
         max_item_len = max(40, max_item_len - 40)
         for key in list_keys:
             package[key] = _truncate_list(
                 package[key], max_items=max_items, max_item_len=max_item_len
             )
-        tools = package.get("tools_used") or {}
-        if isinstance(tools, dict) and len(tools) > max_items:
-            top = sorted(tools.items(), key=lambda kv: kv[1], reverse=True)[:max_items]
-            package["tools_used"] = dict(top)
+        top = sorted(package["tools_used"].items(), key=lambda kv: kv[1], reverse=True)
+        package["tools_used"] = {name[:max_item_len]: calls for name, calls in top[:max_items]}
 
     package["bytes"] = _json_size(package)
     package["truncated"] = _json_size(package) >= max_bytes - 32

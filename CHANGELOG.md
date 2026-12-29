@@ -6,7 +6,40 @@ The format is based on keeping a clear, user-facing history. Version in `VERSION
 
 ## Unreleased
 
+## [1.1.0] — 2026-12-28
+
+First tagged release. It covers everything merged since 1.0.3.
+
+### Upgrade notes
+
+- Restart the braindrain MCP connection after updating so the new tools and config load.
+- These plan tools are gone: `audit_plan_implementation`, `apply_plan_todo_sync`, `mark_plan_merge_ready`, `archive_plan`, `enqueue_plan_continue`, `plan_board_handoff`. Use the buttons on `show_plan_board`.
+- `refresh_env_context` still works but is deprecated. Use `get_env_context(refresh=True)`.
+- `repo_mapper`, `filescope`, `sourcerer` and `text_editor` were removed from the default tool config. The first three pointed at programs braindrain doesn't install, and IDEs already cover the last. `github` is now listed for discovery only. A customized `hub_config.yaml` that refers to them needs updating.
+- A workflow run now reports a tool error as a failed step. Check `status` and `failed_steps` in the result.
+
+### Security
+
+- Plan actions can no longer read or write plan files outside the project's plan folders.
+- Branch, ref and PR values that start with `-` are rejected before they reach `git` or `gh`.
+- Token checkpoints and telemetry redact secrets in more places, including non-string values and GitHub, GitLab, npm and Stripe keys.
+- FastMCP moves to 3.4.17 and `mcp` to 1.30.0, which fix published advisories. Both now have upper bounds, so a new major version can't be installed by accident.
+- The plan audit history export embeds its data safely when a plan name contains HTML.
+
+### Fixed
+
+- Ending a session with a very large summary no longer hangs the server.
+
 ### For users
+
+- **`braindrain_doctor`**: checks launchers, config, Node, write access and Docker, and suggests a fix for each problem. Also available as `python -m braindrain.doctor`.
+- **`show_plan_audit_history`**: charts how plans changed across past audits, inline in the chat.
+- **Working codebase workflows**: `ingest_codebase`, `refactor_prep` and `refactor_prep_token_light` now run against real `repomix`, `jcodemunch`, `serena` and `ai_distiller` servers. They fall back to a local run when the Docker sandbox is unavailable.
+- **Smaller tool list**: `modules.tool_gate.native_surface_mode: tiered` hides memory-admin tools, and scriptlib tools while scriptlib is off. The default is still `full`.
+- **Inline dashboards**: token dashboard, plan board and SIGINT map as MCP Apps.
+- **Self-update**: `check_hub_update` and `apply_hub_update` for installs cloned from git.
+- **Safer priming**: `prime_workspace` snapshots project memory first, and `restore_prime_snapshot` rolls it back.
+- **Plan tooling**: meta plans, a branch guard for plan builds, and plans stored outside the code repo.
 
 - **CI badge**: GitHub Actions runs ruff + pytest on push and pull requests (see README Contributing section).
 - **`braindrain-hub-pr` skill**: `prime_workspace` deploys bundle-listed Cursor skills from `config/templates/cursor-skills/` (included in `core` and `full` bundles). Documents hub-vs-consumer PR workflow in `docs/skill-braindrain-hub-pr.md`.
@@ -18,6 +51,8 @@ The format is based on keeping a clear, user-facing history. Version in `VERSION
 
 ### For contributors
 
+- `tests/test_version.py` fails when the version strings in the repo disagree.
+- `StdioMCPClient` (`braindrain/mcp_stdio_client.py`) is the one stdio client for the workflow engine, the doctor and context-mode.
 - **Config schema validation (P1a)**: `braindrain/config_schema.py` validates `config/hub_config.yaml` at startup with Pydantic v2 models (`modules`, `mcp_tools`, `workflows`, `models`, memory stack, `dreaming.weights`, `cost_tracking`, `provenance`, `planning_auditor`). Unknown top-level keys warn; `livingdash:` is excluded. Tests: `tests/test_config_schema.py`, `tests/test_dream_weights.py`.
 - **Packaging unification (P0-2)**: `pyproject.toml` is the single canonical manifest with version floors; default install no longer pulls `sentence-transformers`/torch or unused `anthropic`. Optional extra: `pip install -e ".[embeddings]"`. `requirements.txt` is a compat shim (`-e .`). `install.sh` prefers `uv sync`, uses portable `sed`, and drops the Linux PyTorch CPU index hack. External deferred MCP commands in `hub_config.yaml` are version-pinned (`context-mode@1.0.162`, `jcodemunch-mcp==1.108.53`, etc.). FastMCP floor bumped to `>=3.4.2`.
 - **CI foundation (P0-1)**: `.github/workflows/ci.yml` matrix (Python 3.11 / 3.12 / 3.14 × Ubuntu / macOS); `uv.lock` for reproducible installs; ruff lint+format in `pyproject.toml`; `.pre-commit-config.yaml` (ruff, trailing whitespace, EOF fixer, gitleaks). Use `uv sync --group dev` locally. `pytest` marker `local_only` skips machine-dependent tests in CI.

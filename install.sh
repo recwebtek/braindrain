@@ -415,7 +415,7 @@ fi
 
 ELAPSED="$(( $(date +%s) - START_TS ))"
 header "=== Installation status ==="
-echo "Version:            V1.0.3"
+echo "Version:            V$(cat "$REPO/VERSION")"
 echo "Platform:           $OS/$ARCH"
 echo "Python:             $PYTHON ($PYVER)"
 echo "Dependencies:       $([[ "$PIP_OK" -eq 1 ]] && echo "ok" || echo "failed")"
