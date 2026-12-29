@@ -18,6 +18,9 @@ modules:
     rerank_provider: none
     rerank_model: "mixedbread-ai/mxbai-rerank-base-v2"
     rerank_top_k: 5
+    # full: list every native tool. tiered: hide memory-admin tools, and scriptlib tools
+    # while scriptlib is off. Read at startup; restart the MCP connection after a change.
+    native_surface_mode: full
 
   output_sandbox:
     enabled: true
@@ -37,7 +40,7 @@ modules:
     description: >
       OS environment fingerprint. Provides identity, network, shell, runtimes,
       editors, CLI tools, and agent behaviour hints. Zero discovery cost after
-      first probe. Re-run via refresh_env_context when env changes.
+      first probe. Re-run with get_env_context(refresh=True) when env changes.
 
 prime:
   memory_snapshot: true
@@ -71,8 +74,8 @@ mcp_tools:
     defer_loading: true
     tags: [os, environment, probe, refresh, onboarding]
     description: >
-      Re-run full OS probe and update cached env context.
-      Only needed after installing new tools or changing machines.
+      Deprecated: use get_env_context(refresh=True). Kept because the rules in primed
+      projects still call it.
 
   # DEFERRED: Codebase tools (loaded on-demand via search_tools)
   # Pins are checked against the live servers by `pytest -m local_only tests/test_workflow_engine.py`.

@@ -13,107 +13,28 @@
     }
   },
   {
-    "name": "apply_plan_todo_sync",
-    "description": "App-only: apply todo status updates from audit proposals.",
+    "name": "braindrain_doctor",
+    "description": "Diagnose this braindrain installation: config, Node, launchers, broken binaries,\ndeprecated packages, `.braindrain/` write access and Docker. Each problem has a fix.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
-        "source": {
-          "type": "string",
-          "description": "Repo-relative plan path."
-        },
-        "proposals": {
-          "items": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "type": "array",
-          "description": "Audit proposal objects with todo_id, suggested_status, confidence."
-        },
         "path": {
-          "default": "",
+          "default": ".",
           "type": "string",
-          "description": "Project root. Default: server project root."
+          "description": "Project root whose `.braindrain/` is checked. Default: current directory."
         },
-        "confirm": {
+        "start_servers": {
           "default": false,
           "type": "boolean",
-          "description": "Must be true to write frontmatter."
+          "description": "Also start every configured MCP server. Slow, and downloads\npackages on first use. Default: False."
         }
       },
-      "required": [
-        "source",
-        "proposals"
-      ],
       "type": "object"
     },
-    "outputSchema": null
-  },
-  {
-    "name": "archive_plan",
-    "description": "App-only: archive a plan to `.plan.archives/` when gates pass.",
-    "parameters": {
-      "additionalProperties": false,
-      "properties": {
-        "source": {
-          "type": "string",
-          "description": "Repo-relative plan path."
-        },
-        "path": {
-          "default": "",
-          "type": "string",
-          "description": "Project root. Default: server project root."
-        },
-        "confirm": {
-          "default": false,
-          "type": "boolean",
-          "description": "Must be true to move the plan file."
-        },
-        "force": {
-          "default": false,
-          "type": "boolean",
-          "description": "Skip gates; mark scratched, cancel todos, set overview note."
-        },
-        "cancel_note": {
-          "default": "",
-          "type": "string",
-          "description": "Overview text when force cancelling."
-        }
-      },
-      "required": [
-        "source"
-      ],
+    "outputSchema": {
+      "additionalProperties": true,
       "type": "object"
-    },
-    "outputSchema": null
-  },
-  {
-    "name": "audit_plan_implementation",
-    "description": "App-only: compare plan todos against repo files (read-only audit).",
-    "parameters": {
-      "additionalProperties": false,
-      "properties": {
-        "source": {
-          "type": "string",
-          "description": "Repo-relative plan path (e.g. `.cursor/plans/foo.plan.md`)."
-        },
-        "path": {
-          "default": "",
-          "type": "string",
-          "description": "Project root. Default: server project root."
-        },
-        "dry_run": {
-          "default": true,
-          "type": "boolean",
-          "description": "Always true for audit; included for API symmetry."
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "outputSchema": null
+    }
   },
   {
     "name": "check_hub_update",
@@ -165,34 +86,6 @@
       "additionalProperties": true,
       "type": "object"
     }
-  },
-  {
-    "name": "enqueue_plan_continue",
-    "description": "App-only: queue branch-setup and return continue-build handoff text.",
-    "parameters": {
-      "additionalProperties": false,
-      "properties": {
-        "source": {
-          "type": "string",
-          "description": "Repo-relative plan path."
-        },
-        "path": {
-          "default": "",
-          "type": "string",
-          "description": "Project root. Default: server project root."
-        },
-        "confirm": {
-          "default": false,
-          "type": "boolean",
-          "description": "Must be true to write gitops queue / branch frontmatter."
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "outputSchema": null
   },
   {
     "name": "evaluate_lesson_candidate_tool",
@@ -980,34 +873,6 @@
     }
   },
   {
-    "name": "mark_plan_merge_ready",
-    "description": "App-only: set plan disposition to merge-ready when gates pass.",
-    "parameters": {
-      "additionalProperties": false,
-      "properties": {
-        "source": {
-          "type": "string",
-          "description": "Repo-relative plan path."
-        },
-        "path": {
-          "default": "",
-          "type": "string",
-          "description": "Project root. Default: server project root."
-        },
-        "confirm": {
-          "default": false,
-          "type": "boolean",
-          "description": "Must be true to write frontmatter."
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "outputSchema": null
-  },
-  {
     "name": "ping",
     "description": "Health check \u2014 verify BRAINDRAIN is running and whether MCP Apps tools are loaded.",
     "parameters": {
@@ -1021,36 +886,8 @@
     }
   },
   {
-    "name": "plan_board_handoff",
-    "description": "App-only: build chat handoff message for research or continue actions.",
-    "parameters": {
-      "additionalProperties": false,
-      "properties": {
-        "action": {
-          "type": "string",
-          "description": "Handoff kind (`research` or `continue`)."
-        },
-        "source": {
-          "type": "string",
-          "description": "Repo-relative plan path."
-        },
-        "branch": {
-          "default": "",
-          "type": "string",
-          "description": "Optional branch name for continue handoffs."
-        }
-      },
-      "required": [
-        "action",
-        "source"
-      ],
-      "type": "object"
-    },
-    "outputSchema": null
-  },
-  {
     "name": "plan_workflow",
-    "description": "Generate a review plan before running a destructive workflow.\nUse before: refactor_prep, ingest_codebase (large projects)\n\nNote: This feature requires crit (Phase 3). Currently returns stub.",
+    "description": "Preview a workflow without running it: its steps, their inputs, and the token budget.\nUse before refactor_prep, or ingest_codebase on a large project.",
     "parameters": {
       "additionalProperties": false,
       "properties": {
@@ -1711,7 +1548,7 @@
   },
   {
     "name": "refresh_env_context",
-    "description": "Re-run the full OS environment probe and update the cached snapshot.\n\nRun this when:\n- You've installed new tools or changed your shell config\n- You've switched machines or changed your network\n- The cached data feels stale\n\nReturns the fresh AGENTS.md block and structured summary.",
+    "description": "Deprecated: use get_env_context(refresh=True), which does the same.\n\nRe-runs the full OS environment probe and updates the cached snapshot, for when:\n- You've installed new tools or changed your shell config\n- You've switched machines or changed your network\n- The cached data feels stale\n\nReturns the fresh AGENTS.md block and structured summary.",
     "parameters": {
       "additionalProperties": false,
       "properties": {},

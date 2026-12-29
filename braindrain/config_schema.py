@@ -17,7 +17,7 @@ required fields (e.g. ``mcp_tools[].name``) still fail fast with field paths.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -86,6 +86,7 @@ class ToolGateModule(_ExtraIgnoreModel):
     rerank_provider: str = "none"
     rerank_model: str = "mixedbread-ai/mxbai-rerank-base-v2"
     rerank_top_k: int = 5
+    native_surface_mode: Literal["full", "tiered"] = "full"
 
 
 class OutputSandboxModule(_ExtraIgnoreModel):

@@ -1,121 +1,87 @@
 """Context-mode stdio client wrapper.
 
-Uses the official `mcp` Python client to call context-mode tools like `ctx_index`
-and `ctx_search` so BRAINDRAIN can keep large outputs out of the model context.
+Calls context-mode tools like `ctx_index` and `ctx_search` so BRAINDRAIN can keep
+large outputs out of the model context.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Any
 
-from mcp.client.session import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from braindrain.mcp_stdio_client import (
+    DEFAULT_CALL_TIMEOUT_S,
+    DEFAULT_STARTUP_TIMEOUT_S,
+    MCPProtocolError,
+    MCPToolSpec,
+    StdioMCPClient,
+)
 
-from braindrain.exec_path import resolve_command_argv
+__all__ = ["ContextModeClient", "MCPProtocolError", "MCPToolSpec"]
 
 
-class MCPProtocolError(RuntimeError):
-    pass
+def _declared_name(spec: MCPToolSpec, candidates: tuple[str, ...]) -> str | None:
+    """First of ``candidates`` the tool's schema declares."""
+    props = spec.input_schema.get("properties") if isinstance(spec.input_schema, dict) else None
+    return next((name for name in candidates if name in (props or {})), None)
 
 
-@dataclass(frozen=True)
-class MCPToolSpec:
-    name: str
-    description: str
-    input_schema: dict[str, Any]
+def _required_name(spec: MCPToolSpec, candidates: tuple[str, ...]) -> str:
+    name = _declared_name(spec, candidates)
+    if name is None:
+        raise MCPProtocolError(
+            f"context-mode's {spec.name} accepts none of: {', '.join(candidates)}. "
+            "The installed context-mode version is probably not supported."
+        )
+    return name
 
 
 class ContextModeClient:
-    def __init__(self, command: str) -> None:
-        argv = resolve_command_argv(command)
-        if not argv:
-            raise ValueError("context-mode command is empty")
-        self._cmd = argv[0]
-        self._args = argv[1:]
+    def __init__(
+        self,
+        command: str,
+        *,
+        env: Mapping[str, str] | None = None,
+        startup_timeout_s: float = DEFAULT_STARTUP_TIMEOUT_S,
+        call_timeout_s: float = DEFAULT_CALL_TIMEOUT_S,
+    ) -> None:
+        self._client = StdioMCPClient(
+            command,
+            env=env,
+            startup_timeout_s=startup_timeout_s,
+            call_timeout_s=call_timeout_s,
+        )
 
-    async def _with_session(self, fn):
-        server = StdioServerParameters(command=self._cmd, args=self._args)
-        async with stdio_client(server) as (read_stream, write_stream):
-            async with ClientSession(read_stream, write_stream) as session:
-                await session.initialize()
-                tools_result = await session.list_tools()
-                tools: dict[str, MCPToolSpec] = {
-                    t.name: MCPToolSpec(
-                        name=t.name,
-                        description=t.description or "",
-                        input_schema=(t.inputSchema or {}),
-                    )
-                    for t in tools_result.tools
-                }
-                return await fn(session, tools)
+    async def _call(self, tool_name: str, build_args) -> dict[str, Any]:
+        async with self._client.session() as session:
+            spec = session.tools.get(tool_name)
+            if spec is None:
+                raise MCPProtocolError(f"context-mode does not expose {tool_name}")
+            result = await session.call_tool(tool_name, build_args(spec))
+        if result.get("isError"):
+            texts = [str(item.get("text", "")) for item in result.get("content") or []]
+            raise MCPProtocolError(f"{tool_name} failed: {' '.join(texts).strip()[:500]}")
+        return result
 
     async def index_markdown(
         self, *, content_md: str, source: str, intent: str | None = None
-    ) -> Any:
-        async def _run(session: ClientSession, tools: dict[str, MCPToolSpec]):
-            spec = tools.get("ctx_index")
-            if spec is None:
-                raise MCPProtocolError("context-mode does not expose ctx_index")
-
-            props = (
-                (spec.input_schema or {}).get("properties", {})
-                if isinstance(spec.input_schema, dict)
-                else {}
-            )
-            args: dict[str, Any] = {}
-
-            # Adapt to schema naming (content/markdown/text)
-            if "content" in props:
-                args["content"] = content_md
-            elif "markdown" in props:
-                args["markdown"] = content_md
-            elif "text" in props:
-                args["text"] = content_md
-            else:
-                args["content"] = content_md
-
-            if "source" in props:
-                args["source"] = source
-            elif "title" in props:
-                args["title"] = source
-
-            if intent and ("intent" in props):
+    ) -> dict[str, Any]:
+        def build_args(spec: MCPToolSpec) -> dict[str, Any]:
+            args = {_required_name(spec, ("content", "markdown", "text")): content_md}
+            if source_name := _declared_name(spec, ("source", "title")):
+                args[source_name] = source
+            if intent and _declared_name(spec, ("intent",)):
                 args["intent"] = intent
+            return args
 
-            result = await session.call_tool("ctx_index", args)
-            return result.model_dump(by_alias=True, exclude_none=True)
+        return await self._call("ctx_index", build_args)
 
-        return await self._with_session(_run)
+    async def search(self, *, query: str, limit: int = 5) -> dict[str, Any]:
+        def build_args(spec: MCPToolSpec) -> dict[str, Any]:
+            query_name = _required_name(spec, ("query", "queries"))
+            args: dict[str, Any] = {query_name: [query] if query_name == "queries" else query}
+            if limit_name := _declared_name(spec, ("limit", "top_k", "max_results")):
+                args[limit_name] = limit
+            return args
 
-    async def search(self, *, query: str, limit: int = 5) -> Any:
-        async def _run(session: ClientSession, tools: dict[str, MCPToolSpec]):
-            spec = tools.get("ctx_search")
-            if spec is None:
-                raise MCPProtocolError("context-mode does not expose ctx_search")
-
-            props = (
-                (spec.input_schema or {}).get("properties", {})
-                if isinstance(spec.input_schema, dict)
-                else {}
-            )
-            args: dict[str, Any] = {}
-
-            if "query" in props:
-                args["query"] = query
-            elif "queries" in props:
-                args["queries"] = [query]
-            else:
-                args["query"] = query
-
-            if "limit" in props:
-                args["limit"] = limit
-            elif "top_k" in props:
-                args["top_k"] = limit
-            elif "max_results" in props:
-                args["max_results"] = limit
-
-            result = await session.call_tool("ctx_search", args)
-            return result.model_dump(by_alias=True, exclude_none=True)
-
-        return await self._with_session(_run)
+        return await self._call("ctx_search", build_args)

@@ -47,7 +47,7 @@ class Config:
             mcp_tools.append(
                 MCPToolConfig(
                     name=tool["name"],
-                    command=tool.get("command", ""),
+                    command=tool.get("command") or "",
                     transport=tool.get("transport", "stdio"),
                     url=tool.get("url"),
                     hot=tool.get("hot", False),

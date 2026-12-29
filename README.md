@@ -43,7 +43,8 @@ OS environment data is probed once, cached locally, and served instantly on ever
 | Tool                    | When to use                                                                                                                                                                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `get_env_context()`     | **Call this first** in any session. Returns a cached snapshot of the machine: Python interpreters, package managers, installed IDEs and their MCP configs, running LLM servers, browsers, VM tools, GUI tools, CLI tools, and agent behaviour hints. Zero cost after the first probe. |
-| `refresh_env_context()` | After installing new tools, switching machines, or any time the cached data feels stale. Re-runs the full probe (~5s) and updates the cache.                                                                                                                                          |
+| `refresh_env_context()` | Deprecated: use `get_env_context(refresh=True)`, which re-runs the full probe (~5s). Kept for projects primed with older rules. |
+| `braindrain_doctor(path=".", start_servers=False)` | When something doesn't work. Runs the launchers and checks config, Node, deprecated packages, `.braindrain/` write access and Docker, with a fix for each problem. Also a CLI: `python -m braindrain.doctor`. `start_servers=True` starts every configured MCP server too, which downloads packages on first use. |
 
 
 ### Tool discovery
@@ -55,6 +56,8 @@ OS environment data is probed once, cached locally, and served instantly on ever
 | `get_available_tools()`        | Lists all configured tools and whether they are HOT (always loaded) or deferred (loaded on demand).                                                                                                      |
 | `export_mcp_catalog(path=".")` | Writes `.braindrain/mcp-catalog/<server>/tools/*.md` for folder-discovery. Run after `hub_config.yaml` changes; use `rg` on the catalog before loading heavy deferred MCP servers.                      |
 
+
+**Smaller tool list:** set `modules.tool_gate.native_surface_mode: tiered` in `config/hub_config.yaml` to hide memory-admin tools, and scriptlib tools while scriptlib is off. The default, `full`, lists everything. The mode is read at startup, so restart the MCP connection after changing it.
 
 ### Output routing
 

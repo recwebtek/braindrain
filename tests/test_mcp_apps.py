@@ -729,9 +729,10 @@ def test_build_plan_board_includes_disposition_options(tmp_path: Path):
     assert "active" in payload["disposition_options"]
 
 
-def test_plan_board_action_tools_registered():
-    tools = asyncio.run(mcp.list_tools())
-    names = {t.name for t in tools}
+def test_plan_board_actions_are_not_separate_tools():
+    """The iframe only calls poll_plan_board, which must be bound to the plan board."""
+    tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
+    assert tools["poll_plan_board"].meta["ui"]["resourceUri"] == PLAN_BOARD_URI
     for tool_name in (
         "audit_plan_implementation",
         "apply_plan_todo_sync",
@@ -740,7 +741,7 @@ def test_plan_board_action_tools_registered():
         "enqueue_plan_continue",
         "plan_board_handoff",
     ):
-        assert tool_name in names
+        assert tool_name not in tools
 
 
 def test_sigint_map_html_is_self_contained():
