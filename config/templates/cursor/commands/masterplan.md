@@ -26,7 +26,7 @@ Run planning close-out for this workspace: refresh `.braindrain/plan-reports/` f
 From repo root:
 
 ```bash
-# read-only (default)
+# default: no disposition or archive write-back
 python3 scripts/daily_plan_audit.py --repo-root . --trigger "manual-masterplan-command"
 
 # after you confirm the READY_TO_ARCHIVE list in next-actions.md
@@ -40,6 +40,14 @@ python3 scripts/daily_plan_audit.py --repo-root . --trigger "manual-masterplan-c
 # optional: write goal_tags from alignment scoring
 python3 scripts/daily_plan_audit.py --repo-root . --trigger "manual-masterplan-command" \
   --apply-goal-tags
+```
+
+Runs create missing git branches for active plans. Add `--no-ensure-branches` to skip that.
+
+When plans are at the workspace root and code is in a nested repo, add `--plans-root` and point `--repo-root` at the code repo:
+
+```bash
+python3 scripts/daily_plan_audit.py --repo-root PROSPECTOR --plans-root . --trigger "manual-masterplan-command"
 ```
 
 Defaults for overlap threshold and apply flags can also live in `config/hub_config.yaml` under `planning_auditor:` (CLI overrides YAML for one-off runs).

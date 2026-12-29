@@ -155,7 +155,7 @@ Clicking **Build** on a Cursor plan runs the **default workspace agent**, not th
 3. Proceed only when the guard reports `"ok": true` (creates branch with `git branch` if needed; checkout uses stash + `git switch` when dirty).
 4. Do not implement on an unrelated branch (e.g. a feature branch for a different plan).
 
-**Plans outside the code repo:** when plans live at the workspace root and code lives in a nested repo, pass both roots — `--repo-root <code-repo> --plans-root .`. The guard resolves the plan against `--plans-root`, the current directory, and the workspace above `--repo-root`, and reports `planOutsideRepo: true`. `plan_meta_closeout.py` accepts `--plans-root` the same way.
+**Plans outside the code repo:** when plans live at the workspace root and code lives in a nested repo, pass both roots — `--repo-root <code-repo> --plans-root .`. The guard resolves the plan against `--plans-root`, the current directory, and the workspace above `--repo-root`, and reports `planOutsideRepo: true`. `plan_meta_closeout.py` and `daily_plan_audit.py` accept `--plans-root` the same way.
 
 **Base branch:** the guard branches from the repo default (`origin/HEAD`, else `main`/`master`/`develop`/`trunk`). Override with plan frontmatter `base_branch:` or `--base-branch <name>`.
 

@@ -24,7 +24,13 @@ python3 scripts/daily_plan_audit.py --repo-root . --report-date "$(date +%Y-%m-%
 
 Installed by `prime_workspace(bundle="cursor-orchestration")` into `scripts/` (or resolve via `.braindrain/primed.json` `braindrain_hub_root`).
 
-By default the auditor **creates missing branches** for active plans (`--ensure-branches`, use `--no-ensure-branches` in tests).
+By default the auditor **creates missing branches** for active plans (`--ensure-branches`, use `--no-ensure-branches` to skip that).
+
+When plans are at the workspace root and code is in a nested repo, add `--plans-root` and point `--repo-root` at the code repo:
+
+```bash
+python3 scripts/daily_plan_audit.py --repo-root PROSPECTOR --plans-root . --trigger "manual-plan-audit"
+```
 
 For automation/tests only, `--skip-archive` avoids moving archived plans.
 
