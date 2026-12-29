@@ -1,6 +1,6 @@
 # Roadmap
 
-Last aligned with **v1.1.0** (2026-12-28).
+Last aligned with **v1.1.0** (2026-12-29).
 
 Public planning for this repo. For **local-only** scratch notes, use **`.devdocs/`** (gitignored, never commit).
 
@@ -26,6 +26,7 @@ Public planning for this repo. For **local-only** scratch notes, use **`.devdocs
 
 ## Follow-ups from v1.1.0
 
+- Decide what to do with PRs #183, #184 and #185 (OpenTelemetry spans, hybrid memory recall, model tiers). They were merged into each other's branches and never reached `main`, so they are not in v1.1.0.
 - context-mode v2, FastMCP 4 and a Playwright entry: each needs its own evaluation.
 - An HTTP MCP client, once a workflow needs a remote server. `github` is listed for discovery only until then.
 - Remove `refresh_env_context` once primed projects no longer have rules that call it.

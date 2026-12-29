@@ -3,7 +3,7 @@
 [![CI](https://github.com/recwebtek/braindrain/actions/workflows/ci.yml/badge.svg)](https://github.com/recwebtek/braindrain/actions/workflows/ci.yml)
 
 **Version:** V1.1.0  
-**Last Updated:** 2026-12-28
+**Last Updated:** 2026-12-29
 
 An MCP server that keeps AI agents lean. It stops context windows bloating with redundant tool definitions, large raw outputs, and repeated environment discovery — and gives agents the right information at the right time instead.
 
@@ -129,6 +129,7 @@ Replays deterministic fixtures in `tests/fixtures/token_benchmark/` through **hu
 | `prime_workspace(...)`                                   | Prime a project for AI agent use. **Parameters** include `sync_subagents`, `sync_templates`, `bundle` (`core` default), `codex_agent_targets`, `patch_user_cursor_mcp`, `compact_mcp_response`. **First run**: auto-detects current IDE/CLI (`CURSOR_*` → `TERM_PROGRAM` → dotfolders → fallback `cursor`); response includes `**detect_method`**. Uses `**config/bundles/<bundle>.yaml`** for bundle metadata. Always rewrites **minimal `.ruler/ruler.toml`** when targeting specific agents. Deploys Cursor/Codex subagent files from templates (`**subagents**`) and manages Codex `**BRAINDRAIN SUBAGENTS**` in `.codex/config.toml` when allowed (`**codex_subagent_config**`). After apply, syncs `**.cursor/rules/braindrain.mdc**` and `**project-rules.mdc**` from `.ruler/RULES.md` — see `**cursor_rules**`. When Cursor is in scope, copies `**config/templates/cursor/**` → `**.cursor/hooks.json**` and `**.cursor/hooks/*.sh**` — see `**cursor_hooks**` (create-only; `**sync_templates=true**` refreshes Ruler sources and hook templates). `**sync_subagents=true**` updates existing subagent files and managed Codex blocks (backup-first). Set `**all_agents=True**` for the full template. |
 | `init_project_memory(path, dry_run)`                     | Initialize project memory artifacts only (`.braindrain/AGENT_MEMORY.md` and `.cursor/hooks/state/continual-learning-index.json`). Migrates legacy `.devdocs/` on first call. Idempotent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `scriptlib_enable(path, scope, harvest, dry_run)`        | Hard-opt-in project or global scriptlib. Project enable can immediately harvest reusable workspace scripts into `.scriptlib/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `scriptlib_disable(path, scope, dry_run)` | Turn scriptlib off for the project or globally. Harvested files are kept. |
 | `scriptlib_harvest_workspace(path, dry_run)`             | Recursively copy script-like files from the workspace into the local project scriptlib catalog, honoring ignore rules.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `scriptlib_search(query, ...)`                           | Search local and shared scriptlib entries before writing a new reusable helper script. Returns a `reuse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `scriptlib_describe(script_id, ...)`                     | Inspect metadata, scope, score, run mode, provenance, and pin/update status for one scriptlib entry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -177,6 +178,7 @@ Cursor and other MCP App hosts can render interactive `ui://` HTML from braindra
 | `show_plan_board(path="")` | Interactive plan task board from `.braindrain/plan-reports/`. |
 | `show_plan_audit_history(path="", window_days=0)` | Trends across past plan audits: status counts, health scores, recurring risks and stalled plans. Also opens from **History** on the plan board. |
 | `show_sigint_map(path="", session_id="")` | Operational topology graph (session, tools, hooks, plans, external MCP peers). |
+| `poll_token_dashboard(...)` | **App-only** — refresh the token dashboard from the iframe. |
 | `poll_plan_board(...)` | **App-only** — refresh board and all plan-board write actions from the iframe (audit, sync, archive, disposition, masterplan). |
 | `poll_plan_audit_history(...)` | **App-only** — refresh the audit history from the iframe. |
 | `poll_sigint_map(...)` | **App-only** — refresh SIGINT map graph from the iframe (8s auto-poll). |
@@ -237,6 +239,28 @@ Validation gates:
 - PASS only if `route_output() -> search_index()` appears as the large-output path.
 - FAIL if `schema_version` is omitted in JSONL examples.
 - FAIL if `.braindrain/token-metrics.jsonl` is treated as runtime telemetry source-of-truth.
+
+### Sessions, memory and events
+
+Agents and hooks use these. You rarely need to call them yourself. With `native_surface_mode: tiered`, ten of the less-used ones are hidden.
+
+| Tool | What it does |
+| ---- | ------------ |
+| `touch_session(session_id, ...)` | Records progress in a session. `end_session=true` saves a compact summary (target: 2 KB). |
+| `get_session_summary(session_id)` | Returns that summary, or the latest one. |
+| `store_fact(content, ...)`, `query_facts(query, ...)` | Save and search durable facts, procedures and lessons. |
+| `cognitive_recall(query, ...)` | Ranks durable records by how useful they are for a query. |
+| `record_episode(...)`, `list_episodes(...)` | Save and list what was tried and how it turned out, for later consolidation. |
+| `evaluate_memory_candidate(...)`, `evaluate_lesson_candidate_tool(...)` | Check whether something is safe and well supported enough to keep. |
+| `review_playbook(...)` | Lists active lessons and playbook records. |
+| `run_dream(...)`, `get_dream_status()` | Consolidate memory, and read the last result. |
+| `record_observer_event(...)`, `get_event_stats(...)` | Write and summarize the local event log. |
+| `record_memory_metric(...)`, `get_memory_metrics()` | Write and read memory-system metrics. |
+| `get_provenance_settings()`, `record_model_trace_event(...)` | Read the model provenance settings, and log which model did what. |
+| `get_provider_context_policy()` | Shows what is kept as durable context and what is temporary. |
+| `get_task_status(task_id)` | Polls a `run_workflow` or `run_dream` call started with `async_mode=true`. |
+
+These stores are local. Secrets are redacted in telemetry and token checkpoints, but not in the memory stores, so don't save secrets with `store_fact` or `record_episode`.
 
 ### Utility
 
@@ -727,7 +751,7 @@ The daily auditor (`scripts/daily_plan_audit.py`, Cursor `/masterplan`) treats *
 - **Overlap clusters** — shared paths, token Jaccard, identical branches, declared `supersedes`
 - **Goal alignment** — scores active plans against goals from `.cursor/PRD.md`, `.cursor/TASK-GRAPH.md`, `.cursor/project-context.json`, and `_master.plan.md` `goalposts:`
 
-Run read-only by default. Human-confirmed write-back uses explicit CLI flags (never the daily-gated stop hook):
+By default a run doesn't change plan dispositions or archive active plans, but it does create missing git branches for active plans and records them in plan frontmatter. Add `--no-ensure-branches` to skip creating branches. Human-confirmed write-back uses explicit CLI flags (never the daily-gated stop hook):
 
 ```bash
 python3 scripts/daily_plan_audit.py --repo-root . --trigger "manual-masterplan-command"
@@ -738,6 +762,8 @@ python3 scripts/daily_plan_audit.py --repo-root . --trigger "manual-masterplan-c
 python3 scripts/daily_plan_audit.py --repo-root . --trigger "manual-masterplan-command" \
   --apply-goal-tags
 ```
+
+If the plans are at the workspace root and the code is in a nested repo, pass both: `--repo-root <code-repo> --plans-root .`. Reports are then written under the plans root.
 
 Optional defaults in `config/hub_config.yaml` under `planning_auditor:` (`overlap_jaccard_threshold`, `apply_overlap_relations`, `apply_goal_tags`, `goal_alignment_min_score`). CLI threshold and `--apply-*` flags override YAML for one-off runs. Machine-local run paths: `.braindrain/OPS.md`.
   - Primary plan discovery now scans known IDE plan dirs (`.cursor/plans`, `.codex/plans`, `.kiro/plans`, `.windsurf/plans`, etc.), and each plan/action is tagged with its IDE source.
