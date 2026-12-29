@@ -59,6 +59,8 @@ class Config:
                     token_weight=tool.get("token_weight", "medium"),
                     roles=tool.get("roles", []),
                     bundles=tool.get("bundles", []),
+                    startup_timeout_s=tool.get("startup_timeout_s", 180.0),
+                    call_timeout_s=tool.get("call_timeout_s", 300.0),
                 )
             )
 

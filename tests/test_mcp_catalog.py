@@ -103,8 +103,8 @@ def test_render_hub_tool_parameters_from_input_examples(tmp_path: Path) -> None:
 version: "1.0"
 project_name: test
 mcp_tools:
-  - name: repo_mapper
-    command: npx repo-mapper
+  - name: example_mapper
+    command: npx example-mapper
     description: Map repository structure.
     input_examples:
       - path: .
